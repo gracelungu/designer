@@ -214,7 +214,7 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
           const hasPos = op.nodes.some((n) => n.x !== undefined || n.y !== undefined);
           const ids = store.transact(() => {
             const made = buildNodes(store, op.nodes, srcs);
-            if (op.nextToSelection || !hasPos) {
+            if (op.nextToSelection || !hasPos || op.atFreeSpot) {
               const spot = freeSpot(store, !!op.nextToSelection);
               placeAt(store, made, spot.x, spot.y);
             }

@@ -20,6 +20,9 @@ import { ComponentPreviews } from './componentPreview.js';
 import { componentKey, type ProjectInfo, type RecentProject } from '../shared/protocol.js';
 import { handleMcp, serveMcp, SYSTEM_PROMPT, type ToolHost } from './mcp.js';
 import { FigmaClient, figmaStatus, parseOutline } from './figma.js';
+import { FigmaBridge, loadPairCode } from './figmaBridge.js';
+import { figmaImportRoutes } from './figmaImport.js';
+import { HttpError } from './http.js';
 import { demoAvailable, installDemo } from './demo.js';
 import { readSettings, writeSettings, type Settings } from './settings.js';
 import { CodeSync, HeadWatcher } from './sync.js';
@@ -45,6 +48,10 @@ export interface ServerOptions {
   workspace?: string;
   /** Where to look for Figma's desktop MCP server (tests point this at a stand-in). */
   figmaUrls?: string[];
+  /** Port for the Designer Bridge Figma plugin (default 4819; 0 picks a free one; false turns it off). */
+  figmaBridgePort?: number | false;
+  /** Figma's REST API base (tests point this at a stand-in). */
+  figmaApiBase?: string;
   /** Opt into running projects as soon as they are opened. */
   autoSetup?: boolean;
   /** The bundled demo project to copy from, if this build ships one. */
@@ -133,6 +140,9 @@ export async function startServer(opts: ServerOptions = {}) {
     const data = JSON.stringify(m);
     for (const s of sockets) if (s.readyState === s.OPEN) s.send(data);
   };
+  // The Figma plugin that hands over the open file (pages, frames, layers) without API limits.
+  const bridge = new FigmaBridge((state, pushed) => broadcast({ type: 'figma-bridge', state, pushed }), await loadPairCode(workspace).catch(() => undefined));
+  if (opts.figmaBridgePort !== false) await bridge.listen(opts.figmaBridgePort ?? undefined);
 
   function requireProject() {
     if (!projectPath) throw new HttpError(400, 'Add a project first.');
@@ -682,6 +692,7 @@ export async function startServer(opts: ServerOptions = {}) {
       await p.resolve(Number(body.pr), String(body.threadId), !!body.resolved);
       return p.threads(Number(body.pr));
     },
+    ...figmaImportRoutes({ workspace, bridge, askCanvas, apiBase: opts.figmaApiBase }),
     'GET /api/figma/status': async (_b, url) => {
       const custom = url.searchParams.get('url');
       const { status, client } = await figmaStatus(custom ? [custom] : opts.figmaUrls);
@@ -878,6 +889,7 @@ export async function startServer(opts: ServerOptions = {}) {
   if (opts.initialProject) await openProject(opts.initialProject).catch(() => undefined);
   const close = () => {
     setup.cancel();
+    bridge.close();
     catalog.close();
     componentPreviews.close();
     session?.stop();
@@ -893,14 +905,6 @@ export async function startServer(opts: ServerOptions = {}) {
   return { port, url: `http://${host}:${port}`, token, close };
 }
 
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'content-type': 'application/json' });

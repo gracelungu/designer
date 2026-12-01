@@ -641,6 +641,79 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .nav-label { font-size: 10px; line-height: 12px; color: var(--muted); }
 .nav-btn.on .nav-label { color: var(--text); font-weight: 600; }
 
+/* ----- Import from Figma: a file browser in Figma's shape (teams / projects / files / pages / frames) ----- */
+.modal.fig-browser { width: 1040px; max-width: calc(100vw - 32px); height: min(720px, 88vh); max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.fig-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--line); }
+.fig-head h3 { margin: 0; white-space: nowrap; }
+.fig-go { flex: 1; display: flex; gap: 6px; max-width: 560px; margin-left: auto; }
+.fig-go .input { flex: 1; height: 30px; }
+.fig-body { flex: 1; min-height: 0; display: flex; }
+.fig-side { width: 216px; flex: none; border-right: 1px solid var(--line); padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 1px; }
+.fig-side-label { font-size: 11px; font-weight: 600; color: var(--muted); padding: 12px 8px 4px; }
+.fig-side-label:first-child { padding-top: 4px; }
+.fig-side-item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; background: transparent; border-radius: 6px; text-align: left; color: var(--text); }
+.fig-side-item:hover { background: var(--bg-2); }
+.fig-side-item.on { background: var(--bg-2); font-weight: 600; }
+.fig-side-item.muted { color: var(--muted); }
+.fig-side-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fig-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--faint); }
+.fig-dot.on { background: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent); }
+.fig-main { flex: 1; min-width: 0; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; }
+.fig-crumbs { display: flex; align-items: center; gap: 2px; font-size: 12.5px; margin-bottom: 12px; flex-wrap: wrap; }
+.fig-crumbs .link-btn { margin: 0; font-size: 12.5px; text-decoration: none; color: var(--muted); }
+.fig-crumbs .link-btn:hover { color: var(--text); }
+.fig-crumb-sep { color: var(--faint); margin: 0 6px; }
+.fig-loading { color: var(--muted); padding: 24px 0; }
+.fig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; align-content: start; }
+.fig-grid.folders { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.fig-grid.files { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.fig-folder { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); text-align: left; }
+.fig-folder:hover, .fig-file-card:hover, .fig-card:hover { border-color: var(--line-2); background: var(--bg-2); }
+.fig-folder svg { color: var(--muted); flex: none; }
+.fig-file-card { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); overflow: hidden; text-align: left; color: var(--text); }
+.fig-file-thumb { aspect-ratio: 16 / 10; background: var(--canvas); display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--line); }
+.fig-file-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.fig-card { position: relative; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); overflow: hidden; text-align: left; color: var(--text); }
+.fig-card.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.fig-thumb { position: relative; height: 124px; background: var(--canvas); display: grid; place-items: center; padding: 10px; border-bottom: 1px solid var(--line); }
+.fig-thumb img { max-width: 100%; max-height: 104px; object-fit: contain; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); background: #fff; }
+.fig-ph { max-width: 100%; max-height: 100%; height: 88px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; display: grid; place-items: center; font-size: 10.5px; color: var(--faint); }
+.fig-check { position: absolute; top: 8px; left: 8px; width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-2); background: var(--bg); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--on-primary); }
+.fig-check.on { background: var(--primary); border-color: var(--primary); }
+.fig-card:not(.on):not(:hover) .fig-check { opacity: 0.7; }
+.fig-badge { position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: var(--primary); color: var(--on-primary); }
+.fig-card-meta { padding: 8px 10px 9px; font-size: 11.5px; min-width: 0; }
+.fig-card-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fig-file { flex: 1; min-height: 0; display: flex; gap: 16px; margin: -2px 0 0; }
+.fig-pages { width: 168px; flex: none; display: flex; flex-direction: column; gap: 1px; }
+.fig-pages .fig-side-label { padding-top: 0; }
+.fig-page { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fig-page:hover { background: var(--bg-2); }
+.fig-page.on { background: var(--bg-2); font-weight: 600; }
+.fig-here { margin-left: auto; font-size: 10px; font-weight: 500; color: var(--muted); }
+.fig-frames { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.fig-frames-bar { display: flex; align-items: center; gap: 10px; min-height: 26px; flex-wrap: wrap; }
+.fig-frames-bar .link-btn { margin: 0; color: var(--text); }
+.fig-toggle { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; }
+.fig-panel { max-width: 620px; line-height: 1.55; }
+.fig-panel h4 { margin: 0 0 6px; font-size: 14px; }
+.fig-panel p { color: var(--muted); margin: 0 0 10px; }
+.fig-panel ol { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.fig-panel .figma-status { margin-top: 12px; }
+.fig-panel .fig-grid { margin-top: 12px; }
+.fig-path { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 8px; background: var(--bg-2); border-radius: 6px; }
+.fig-path code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fig-remove { align-self: flex-start; margin-top: 24px; }
+.fig-foot { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.fig-foot .figma-opt { margin: 0; color: var(--muted); }
+.fig-foot .link-btn { margin: 0; }
+.fig-count { font-weight: 600; }
+.fig-cost { font-size: 11px; }
+@media (max-width: 760px) {
+  .fig-side { display: none; }
+  .fig-pages { width: 120px; }
+}
+
 /* Projects and Import repository */
 .modal.import-repo { width: 600px; }
 .import-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
@@ -708,3 +781,7 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .pr-badge.draft { border-style: dashed; }
 .pr-badge.merged { background: var(--bg-2); border-color: var(--line); }
 .pr-badge.closed { border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+.fig-pair { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.fig-pair-code { font: 600 20px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 6px; padding: 8px 12px; border-radius: 8px; background: var(--bg-2); color: var(--text); }
+.fig-pair .link-btn { margin: 0; }
+.fig-row { display: flex; gap: 8px; }

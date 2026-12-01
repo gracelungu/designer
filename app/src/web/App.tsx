@@ -727,7 +727,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
         <SendForReview reviews={reviews} unsaved={git?.changed.length ?? 0} onClose={() => setModal(null)} onDone={() => void refreshProject()} onPreview={() => exportPreview({ quiet: true })} />
       )}
       {viewing && <ReviewViewer review={viewing} onClose={() => setViewing(undefined)} onAsk={(p) => (setLeft('chat'), setChatView('chat'), window.dispatchEvent(new CustomEvent('designer:prefill', { detail: p })))} />}
-      {modal === 'figma' && <FigmaImport sessionRunning={s.running} onClose={() => (setModal(null), setLeft('chat'), setChatView('chat'))} />}
+      {modal === 'figma' && <FigmaImport sessionRunning={s.running} onClose={() => setModal(null)} onImported={(text) => setToast({ text })} />}
       {toast && (
         <div className={`toast ${toast.busy ? 'busy' : ''}`} role="status">
           {toast.busy && <span className="toast-spin" />}
