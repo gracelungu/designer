@@ -157,6 +157,17 @@ export function renderOverlay(editor) {
   // prototype connections (Prototype tab)
   if (editor.viewOptions?.prototype) s += connections(editor);
 
+  // slices: a dashed outline marks the export area (they draw nothing in the design itself)
+  const walk = (ids) => { for (const id of ids) { const n = store.get(id); if (!n || n.visible === false) continue; if (n.type === 'slice') s += outline(editor, n, '#8A8A8A', 1).replace('/>', ' stroke-dasharray="3 3"/>'); if (n.children) walk(n.children); } };
+  walk(store.doc.root);
+  // text on path: show the guide path while it is selected or hovered
+  for (const id of new Set([...store.selection, store.hover].filter(Boolean))) {
+    const n = store.get(id);
+    if (!n || !n.textPath) continue;
+    const m = G.multiply(editor.viewMatrix(), store.matrix(n.id));
+    s += `<path d="${n.textPath}" transform="${G.toSVG(m)} translate(${n.x} ${n.y})" fill="none" stroke="${SEL}" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`;
+  }
+
   // frame and section labels
   for (const l of frameLabels(editor)) {
     const active = store.selection.includes(l.id) || store.hover === l.id;

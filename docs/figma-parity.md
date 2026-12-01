@@ -25,6 +25,12 @@ Checked against Figma's help docs and a live Figma file (UI3: left rail, pages a
 | Prototype | Tab, connections, flow start, Present | Yes (instant, dissolve, slide, push) |
 | Dev Mode | Toggle in toolbar and top right | Switch shows the code inspector |
 | Right panel | Position, Layout, Appearance, Typography, Fill, Stroke, Effects, Export | Same order and names |
+| Toolbar | Move, Region, Shape, Creation, Type and Code groups with dropdowns; Comment; Actions; mode switcher | Same layout, menus and shortcuts |
+| Region tools | Frame, Section, Slice (S) | Yes; a slice exports everything inside its area |
+| Type tools | Text, Text on path | Yes (click a shape to run text along it) |
+| Code tools | Code (B), Spec (D) | Code opens components from code; Spec drops a spec card |
+| Draw mode | Pen, Brush, Pencil as illustration tools; selection bar | Yes (mask, boolean, group, flip, component) |
+| Actions | Panel above the toolbar with search and tabs | All / Assets / Claude tabs, keyboard navigation |
 | Shortcuts | Large set (see in-app sheet) | About 40 added |
 
 ## Not done yet
@@ -35,6 +41,8 @@ Checked against Figma's help docs and a live Figma file (UI3: left rail, pages a
 - Local styles and variables UI (color/text/effect styles, modes).
 - Auto layout: wrap, absolute position toggles, min/max sizing.
 - Smart animate and prototype variables.
+- Motion mode (beta in Figma) and the Draw mode's brush presets and stroke styles.
+- Plugins & widgets tab in Actions (Designer has a Claude tab instead).
 - Slice tool, sections, measurement and annotations.
 - Find and replace, multi-edit, plugins and widgets.
 - Background blur, layer blur variants, stroke per side.

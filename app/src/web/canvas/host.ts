@@ -41,7 +41,7 @@ export interface CanvasHost {
 
 let host: CanvasHost | undefined;
 
-export function canvasHost(onAskAI: () => void): CanvasHost {
+export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): CanvasHost {
   if (host) return host;
   const stage = document.createElement('div');
   stage.className = 'canvas-stage';

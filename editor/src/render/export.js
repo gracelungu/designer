@@ -3,10 +3,12 @@
 import { exportSVG } from './scene.js';
 
 export async function exportImage(store, ids, { scale = 1, format = 'PNG' } = {}) {
-  const svg = exportSVG(store, ids);
+  // A slice exports everything on the page inside its area, like Figma.
+  const slice = ids.length === 1 && store.get(ids[0])?.type === 'slice' ? store.get(ids[0]) : null;
+  const box = slice ? store.worldBox(slice.id) : store.selectionBox(ids);
+  const svg = slice ? exportSVG(store, store.doc.root.filter((id) => id !== slice.id), box) : exportSVG(store, ids);
   if (!svg) return null;
   if (format === 'SVG') return new Blob([svg], { type: 'image/svg+xml' });
-  const box = store.selectionBox(ids);
   const w = Math.max(1, Math.ceil(box.w * scale)), h = Math.max(1, Math.ceil(box.h * scale));
   const img = new Image();
   img.decoding = 'sync';

@@ -10,6 +10,7 @@ import { SelectTool } from './tools/select.js';
 import { ShapeTool } from './tools/shape.js';
 import { PenTool } from './tools/pen.js';
 import { PencilTool } from './tools/pencil.js';
+import { TextPathTool, CodeTool, SpecTool } from './tools/extra.js';
 import { TextTool, TextEditor } from './tools/text.js';
 import { HandTool } from './tools/hand.js';
 import { CommentTool, CommentLayer } from './tools/comment.js';
@@ -24,6 +25,7 @@ export const TOOL_INFO = {
   scale: { label: 'Scale', key: 'K' },
   frame: { label: 'Frame', key: 'F' },
   section: { label: 'Section', key: 'Shift S' },
+  slice: { label: 'Slice', key: 'S' },
   rect: { label: 'Rectangle', key: 'R' },
   line: { label: 'Line', key: 'L' },
   arrow: { label: 'Arrow', key: 'Shift L' },
@@ -33,7 +35,11 @@ export const TOOL_INFO = {
   image: { label: 'Place image', key: 'Shift ⌘ K' },
   pen: { label: 'Pen', key: 'P' },
   pencil: { label: 'Pencil', key: 'Shift P' },
+  brush: { label: 'Brush', key: '' },
   text: { label: 'Text', key: 'T' },
+  textpath: { label: 'Text on path', key: '' },
+  code: { label: 'Code', key: 'B' },
+  spec: { label: 'Spec', key: 'D' },
   comment: { label: 'Comment', key: 'C' },
 };
 
@@ -70,11 +76,17 @@ export class Editor {
       hand: new HandTool(this),
       pen: new PenTool(this),
       pencil: new PencilTool(this),
+      brush: new PencilTool(this, { brush: true }),
+      textpath: new TextPathTool(this),
+      code: new CodeTool(this),
+      spec: new SpecTool(this),
       text: new TextTool(this),
       comment: new CommentTool(this),
     };
-    for (const t of ['frame', 'section', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'image']) this.tools[t] = new ShapeTool(this, t);
-    this.lastUsed = { move: 'move', frame: 'frame', shape: 'rect', draw: 'pen' };
+    for (const t of ['frame', 'section', 'slice', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'image']) this.tools[t] = new ShapeTool(this, t);
+    this.lastUsed = { move: 'move', frame: 'frame', shape: 'rect', draw: 'pen', type: 'text', code: 'code' };
+    /** Toolbar mode, like Figma's switcher: 'design' or 'draw' (Dev Mode is the host's). */
+    this.mode = 'design';
 
     this.rulers = new Rulers(this);
     this._applyOptions();
@@ -103,6 +115,15 @@ export class Editor {
     this.root.dispatchEvent(new CustomEvent('dz:ui', { bubbles: true, detail: { action, ...detail } }));
   }
 
+  /** Switches the toolbar between Design and Draw, like Figma's mode switcher. */
+  setMode(mode) {
+    if (this.mode === mode) return;
+    this.mode = mode;
+    this.root.classList.toggle('dz-draw-mode', mode === 'draw');
+    if (mode === 'draw' && !['move', 'hand', 'scale', 'pen', 'pencil', 'brush'].includes(this.store.tool)) this.setTool('move');
+    this.store.emit('options');
+  }
+
   get tool() { return this.tools[this.activeToolId()] || this.tools.move; }
   activeToolId() { return this.keys.space && !this.textEditor.active ? 'hand' : this.store.tool; }
 
@@ -114,9 +135,11 @@ export class Editor {
     const t = this.tools[id];
     if (t && t.activate) t.activate();
     if (['move', 'hand', 'scale'].includes(id)) this.lastUsed.move = id;
-    if (['frame', 'section'].includes(id)) this.lastUsed.frame = id;
+    if (['frame', 'section', 'slice'].includes(id)) this.lastUsed.frame = id;
+    if (['text', 'textpath'].includes(id)) this.lastUsed.type = id;
+    if (['code', 'spec'].includes(id)) this.lastUsed.code = id;
     if (['rect', 'line', 'arrow', 'ellipse', 'polygon', 'star', 'image'].includes(id)) this.lastUsed.shape = id;
-    if (['pen', 'pencil'].includes(id)) this.lastUsed.draw = id;
+    if (['pen', 'pencil', 'brush'].includes(id)) this.lastUsed.draw = id;
     this.updateCursor();
   }
 

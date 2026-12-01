@@ -2,7 +2,7 @@
 
 import * as G from '../core/geometry.js';
 import { pathFor, rectPath, cornerRadii, arrowHeadPath } from '../core/paths.js';
-import { textCSS, escapeHTML, hexA } from './text.js';
+import { textCSS, escapeHTML, hexA, textColor, fontStack } from './text.js';
 import { guideBands } from '../core/figma.js';
 
 const urlCache = new Map();
@@ -156,6 +156,18 @@ export function nodeSVG(store, n, defs, exporting = false) {
       break;
     }
     case 'text': {
+      if (n.textPath) {
+        // Text on path: the outline is kept in the node's own box; the guide path shows only while editing.
+        const t = n.text;
+        const pid = `tp-${n.id}`;
+        const hide = !exporting && store.editingText === n.id ? ' visibility="hidden"' : '';
+        const font = `font-family:${fontStack(t.fontFamily)};font-size:${t.fontSize}px;font-weight:${t.fontWeight};font-style:${t.italic ? 'italic' : 'normal'};letter-spacing:${(t.letterSpacing || 0) / 100}em`;
+        const anchor = { center: 'middle', right: 'end' }[t.align] || 'start';
+        const offset = { center: '50%', right: '100%' }[t.align] || '0%';
+        defs.push(`<path id="${pid}" d="${n.textPath}" transform="translate(${n.x} ${n.y})"/>`);
+        inner = `<text${hide} fill="${textColor(n)}" style="${attr(font)}" text-anchor="${anchor}" dominant-baseline="text-after-edge"><textPath href="#${pid}" startOffset="${offset}">${escapeHTML(t.content || '')}</textPath></text>`;
+        break;
+      }
       const hidden = !exporting && store.editingText === n.id ? 'visibility:hidden;' : '';
       const va = { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[n.text.valign] || 'flex-start';
       const content = escapeHTML(n.text.content || '');
@@ -269,8 +281,7 @@ function guidesSVG(n) {
 }
 
 /** Standalone SVG for export (selection or whole page). */
-export function exportSVG(store, ids) {
-  const box = store.selectionBox(ids);
+export function exportSVG(store, ids, box = store.selectionBox(ids)) {
   if (!box) return '';
   const { defs, body } = renderNodes(store, ids, { exporting: true });
   const embedded = body.replace(/href="(blob:[^"]+)"/g, (m, u) => {

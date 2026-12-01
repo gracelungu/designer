@@ -91,6 +91,9 @@ export declare class Editor {
   showShortcuts?: () => void;
   viewOptions: Record<string, boolean>;
   setViewOption(key: string, value?: boolean): void;
+  /** Toolbar mode, like Figma's switcher. */
+  mode: 'design' | 'draw';
+  setMode(mode: 'design' | 'draw'): void;
   ui(action: string, detail?: Record<string, unknown>): void;
 }
 export declare const TOOL_INFO: Record<string, { label: string; key: string }>;
@@ -102,7 +105,7 @@ export declare function shadow(kind?: string): any;
 export declare function defaultLayout(mode?: string): any;
 export declare const FRAME_PRESETS: any[];
 export declare const commands: Record<string, (...args: any[]) => any>;
-export declare class Toolbar { constructor(editor: Editor, el: HTMLElement, opts?: { onAskAI?: (btn?: HTMLElement) => void; onDevMode?: () => void; devMode?: () => boolean }); update(): void; }
+export declare class Toolbar { constructor(editor: Editor, el: HTMLElement, opts?: { onAskAI?: (btn?: HTMLElement, text?: string) => void; onDevMode?: () => void; devMode?: () => boolean }); update(): void; openActions(): void; }
 export declare class LayersPanel { constructor(editor: Editor, el: HTMLElement); }
 export declare class PropertiesPanel { constructor(editor: Editor, el: HTMLElement, opts?: { layers?: LayersPanel; tabs?: string[] }); tab: string; }
 export declare function bindShortcuts(editor: Editor, opts?: { layers?: LayersPanel; onShortcuts?: () => void; onAskAI?: () => void }): { getClipboard(): unknown; unbind(): void };

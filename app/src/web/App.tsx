@@ -115,8 +115,9 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const [running, setRunning] = useState<{ app?: string | null; storybook?: string | null }>({});
   const [context, setContext] = useState<CanvasContext>();
   const [prefs, setPrefs] = useState<Prefs>(() => ({ model: lsGet('designer.model') ?? undefined, effort: lsGet('designer.effort') ?? undefined, mode: lsGet('designer.mode') ?? undefined }));
+  const [codeOpen, setCodeOpen] = useState<boolean>();
   const hostRef = useRef<CanvasHost>(undefined);
-  if (!hostRef.current) hostRef.current = canvasHost(() => window.dispatchEvent(new CustomEvent('designer:focus-chat')));
+  if (!hostRef.current) hostRef.current = canvasHost((_anchor, text) => window.dispatchEvent(text ? new CustomEvent('designer:ask', { detail: text }) : new CustomEvent('designer:focus-chat')));
   const host = hostRef.current;
   const editor = host.editor;
   useSelectionTick(editor);
@@ -137,6 +138,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
       if (action === 'hide-ui') setUiHidden((v) => !v);
       if (action === 'present') host.presenter.open();
       if (action === 'actions') window.dispatchEvent(new CustomEvent('designer:focus-chat'));
+      if (action === 'code-components') { setMinimized(false); setLeft('assets'); setCodeOpen(true); }
       if (action === 'panel' && (tab === 'file' || tab === 'assets')) { setMinimized(false); setLeft(tab); }
     };
     editor.root.addEventListener('dz:ui', onUI);
@@ -274,6 +276,12 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     setTimeout(() => void loadCaps(), 400);
   }, [workspaceReady, agentReady, prefs, loadCaps]);
 
+  const askRef = useRef<(text: string) => void>(undefined);
+  useEffect(() => {
+    const onAsk = (e: Event) => askRef.current?.((e as CustomEvent<string>).detail);
+    window.addEventListener('designer:ask', onAsk);
+    return () => window.removeEventListener('designer:ask', onAsk);
+  }, []);
   useEffect(() => {
     const showChat = () => { setLeft('chat'); setChatView('chat'); };
     window.addEventListener('designer:focus-chat', showChat);
@@ -324,6 +332,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     const ctx = withSelection ? host.context() : undefined;
     socket.send({ type: 'prompt', text, context: ctx?.text });
   };
+  askRef.current = (text) => ask(text);
 
   const newChat = (resume?: string) => {
     dispatch({ type: 'reset' });
@@ -521,7 +530,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           <div className={`pane ${left === 'assets' ? '' : 'hidden'}`} data-canvas-keys="off">
             <div className="assets-scroll">
               <Adopt el={host.assetsEl} />
-              <details className="code-components" open={!!project}>
+              <details className="code-components" open={codeOpen ?? !!project} onToggle={(e) => setCodeOpen((e.currentTarget as HTMLDetailsElement).open)}>
                 <summary>Components from code</summary>
                 <ComponentsPanel
                   key={project?.path}

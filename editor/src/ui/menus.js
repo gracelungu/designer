@@ -144,7 +144,7 @@ export function mainMenu(editor, { file = [], help = [] } = {}) {
   const i = (id) => item(A, id);
   return [
     { label: 'Back to files', disabled: true },
-    { label: 'Actions…', shortcut: 'Mod K', action: () => editor.ui('actions') },
+    { label: 'Actions…', shortcut: 'Mod K', action: () => (editor.toolbar ? editor.toolbar.openActions() : editor.ui('actions')) },
     '-',
     { label: 'File', items: [...file, file.length ? '-' : null, i('placeImage'), i('exportSel'), i('exportPage')] },
     { label: 'Edit', items: [i('undo'), i('redo'), '-', i('copy'), i('cut'), i('paste'), i('pasteReplace'), i('duplicate'), i('delete'), '-', i('copyPNG'), i('copySVG'), i('copyCSS'), i('copyProps'), i('pasteProps'), '-', i('selectAll'), i('selectMatching'), i('selectInverse'), i('selectNone')] },

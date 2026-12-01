@@ -258,6 +258,8 @@ describe('project independent proposal review', () => {
       p = await openPage(bare.url);
       p.setDefaultTimeout(15_000);
       await p.locator('.file-name-text', { hasText: /designer-plain-preview/ }).waitFor();
+      // The canvas loads from disk after the project opens; editing before that would be replaced by the load.
+      await p.waitForFunction(() => (window as unknown as { __designer: { host: { canSync(): boolean } } }).__designer.host.canSync());
       await p.evaluate(async () => {
         const { host } = (window as unknown as { __designer: { host: import('../../src/web/canvas/host').CanvasHost } }).__designer;
         await host.apply({ kind: 'add-nodes', nodes: [{ type: 'frame', name: 'Badge', fill: '#FF0000', codeLink: { file: 'badge.html' } }] });

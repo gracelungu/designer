@@ -102,7 +102,7 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
     // ---- with Cmd/Ctrl ----
     if (mod) {
       if (code === 'KeyK' && e.altKey) return run(A.component.run);
-      if (code === 'KeyK' && !e.shiftKey) return run(() => editor.ui('actions'));
+      if (code === 'KeyK' && !e.shiftKey) return run(() => (editor.toolbar ? editor.toolbar.openActions() : editor.ui('actions')));
       if (code === 'KeyB' && e.altKey) return run(A.detach.run);
       if (code === 'KeyM' && (e.ctrlKey && (e.metaKey || e.altKey))) return run(A.mask.run);
       if (code === 'KeyY' && !e.shiftKey) return run(A.outlines.run);
@@ -213,7 +213,7 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
       if (code === 'Enter') return;
       return;
     }
-    const tools = { v: 'move', k: 'scale', h: 'hand', f: 'frame', a: 'frame', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', t: 'text', c: 'comment' };
+    const tools = { v: 'move', k: 'scale', h: 'hand', f: 'frame', a: 'frame', s: 'slice', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', t: 'text', c: 'comment', b: 'code', d: 'spec' };
     if (tools[k]) return run(() => editor.setTool(tools[k]));
     if (k === 'n') return run(A.nextFrame.run);
     if (code === 'BracketRight') return run(() => C.reorder(store, 'front'));
