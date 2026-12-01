@@ -16,6 +16,7 @@ import { describeSetup, ProjectRunner } from './runner.js';
 import { planProject } from './setup.js';
 import { ComponentCatalog, relayFile } from './componentCatalog.js';
 import { listBranches } from './branches.js';
+import { pickFolder, type FolderPick } from './folderDialog.js';
 import { ComponentPreviews } from './componentPreview.js';
 import { componentKey, type ProjectInfo, type RecentProject } from '../shared/protocol.js';
 import { handleMcp, serveMcp, SYSTEM_PROMPT, type ToolHost } from './mcp.js';
@@ -60,6 +61,8 @@ export interface ServerOptions {
   shooter?: Shooter;
   /** The gh CLI used to open pull requests (default: gh on PATH). */
   gh?: string;
+  /** For tests: stands in for the system folder dialog. */
+  pickFolder?: (o: { start?: string }) => Promise<FolderPick>;
   /** Wait after a change before the after screenshots, for dev servers to rebuild (ms). */
   settleMs?: number;
 }
@@ -419,6 +422,8 @@ export async function startServer(opts: ServerOptions = {}) {
       return claude;
     },
     'GET /api/fs': async (_b, url) => listDir(resolve(url.searchParams.get('path') || homedir())),
+    // Opens the system folder dialog on this computer (the browser can't give a folder's path itself).
+    'POST /api/fs/pick-folder': async (body) => (opts.pickFolder ?? pickFolder)({ start: typeof body.start === 'string' && body.start ? body.start : undefined }),
     'POST /api/project': async (body) => openProject(String(body.path ?? ''), false, typeof body.setup === 'boolean' ? body.setup : undefined, body.rescan === true),
     'GET /api/projects/recent': async () => recentProjects(),
     'GET /api/branches': async () => listBranches(requireProject(), { gh: opts.gh }),

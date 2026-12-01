@@ -87,3 +87,12 @@ export const socket = new Socket();
 export function reviewImage(id: string, file: string, bust = '') {
   return `/api/review-image?id=${encodeURIComponent(id)}&file=${encodeURIComponent(file)}&token=${encodeURIComponent(token())}${bust ? `&v=${bust}` : ''}`;
 }
+
+/**
+ * Opens the system folder dialog: Electron's in the desktop app, otherwise one the local server opens on this
+ * computer. `available` is false when neither can show one, and the caller falls back to its own list.
+ */
+export async function chooseFolder(start?: string): Promise<{ path: string | null; available: boolean }> {
+  if (window.designerNative) return { path: await window.designerNative.pickFolder(), available: true };
+  return api<{ path: string | null; available: boolean }>('/api/fs/pick-folder', { start });
+}

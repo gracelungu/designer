@@ -317,8 +317,8 @@ describe('without Claude Code', () => {
         } });
       });
       await p.evaluate((path) => localStorage.setItem('test-project', path), dir);
+      // Import repository goes straight to the system folder window (the desktop app's, here).
       await fileMenu(p, 'Import repository…');
-      await p.getByRole('button', { name: 'Choose folder…' }).click();
       await p.getByRole('button', { name: 'Pick them myself later' }).click();
       await p.getByRole('textbox', { name: 'Search components' }).fill('badge.html');
       await p.getByRole('heading', { name: 'Primitives' }).waitFor();
@@ -383,15 +383,20 @@ describe('isolated source previews', () => {
     writeFileSync(join(project, 'src', 'components', 'Forms', 'SubmitButton.tsx'),
       "import { useState } from 'react'; import { prefix } from '@ui/label'; export function SubmitButton({ label }: { label: string }) { const [count, setCount] = useState(0); return <button onClick={() => setCount(count + 1)}>{prefix}: {label} {count}</button>; }");
     writeFileSync(custom, 'Content from a custom format');
-    const server = await startServer({ workspace: join(dir, 'Designer'), staticDir: STATIC });
+    // Stands in for the system folder window the server opens: cancelled once, then a folder is chosen.
+    const picks: string[] = [];
+    const server = await startServer({ workspace: join(dir, 'Designer'), staticDir: STATIC, pickFolder: async () => {
+      picks.push('asked');
+      return { path: picks.length === 1 ? null : project, available: true };
+    } });
     let p: Page | undefined;
     try {
       p = await openPage(server.url);
       await p.locator('.navbar').waitFor();
       await fileMenu(p, 'Import repository…');
-      await p.getByText('Enter a folder path', { exact: true }).click();
-      await p.getByRole('textbox', { name: 'Project folder path' }).fill(project);
-      await p.getByRole('button', { name: 'Open path' }).click();
+      await p.locator('.import-repo').waitFor({ state: 'detached' });
+      expect(picks).toHaveLength(1);
+      await fileMenu(p, 'Import repository…');
       const dialog = p.getByRole('dialog', { name: 'Import repository' });
       await dialog.getByText('Reading package.json', { exact: true }).waitFor();
       await dialog.locator('.scan-steps [aria-current="step"]').filter({ hasText: 'Prepare component previews' }).waitFor({ timeout: 5000 });

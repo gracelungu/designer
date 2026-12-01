@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentEntry, ProjectInfo, RecentProject } from '../../shared/protocol';
-import { api } from '../api';
+import { api, chooseFolder } from '../api';
 import { ProjectScan } from './ComponentsPanel';
 import { ProjectPicker } from './ProjectPicker';
 
@@ -43,6 +43,8 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
   const [busy, setBusy] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const advanced = useRef(false);
+  const [picking, setPicking] = useState<'idle' | 'open' | 'unavailable'>('idle');
+  const pickRun = useRef(0);
 
   useEffect(() => {
     void api<RecentProject[]>('/api/projects/recent').then(setRecent, () => setRecent([]));
@@ -73,6 +75,43 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
     } finally {
       setBusy(false);
     }
+  };
+
+  // Choosing a folder opens the system's own folder window; the in-app list is only a fallback.
+  const pick = async () => {
+    const run = ++pickRun.current;
+    setError('');
+    setPicking('open');
+    try {
+      const r = await chooseFolder();
+      if (run !== pickRun.current) return;
+      if (!r.available) return setPicking('unavailable');
+      setPicking('idle');
+      if (r.path) await open(r.path);
+      else if (start === 'folder') onClose();
+      else setStep('projects');
+    } catch (e) {
+      if (run !== pickRun.current) return;
+      setPicking('idle');
+      setError((e as Error).message);
+    }
+  };
+  const asked = useRef(false);
+  useEffect(() => {
+    if (step !== 'folder') {
+      asked.current = false;
+      return;
+    }
+    if (asked.current) return;
+    asked.current = true;
+    void pick();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const leaveFolder = () => {
+    pickRun.current++;
+    setPicking('idle');
+    if (start === 'projects') setStep('projects');
+    else onClose();
   };
 
   const groups = useMemo(() => {
@@ -153,9 +192,16 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
 
             {step === 'folder' && (
               <>
-                <ProjectPicker embedded home={home} current={project?.path} title="" body="Pick the repository’s folder. Designer never changes your files without showing you first." action="Import this folder" onOpen={(path) => open(path)} />
+                {picking === 'unavailable' ? (
+                  <ProjectPicker embedded home={home} current={project?.path} title="" body="This computer has no folder window Designer can open, so pick the repository’s folder here." action="Import this folder" onOpen={(path) => open(path)} />
+                ) : picking === 'open' ? (
+                  <p className="folder-waiting" role="status">Choose the repository’s folder in the window that opened. Designer only reads it until you send changes back.</p>
+                ) : (
+                  <p>Pick the repository’s folder. Designer only reads it until you send changes back.</p>
+                )}
                 <div className="actions">
-                  <button className="btn" onClick={() => (start === 'projects' ? setStep('projects') : onClose())}>{start === 'projects' ? 'Back' : 'Cancel'}</button>
+                  <button className="btn" onClick={leaveFolder}>{start === 'projects' ? 'Back' : 'Cancel'}</button>
+                  {picking === 'idle' && <button className="btn primary" disabled={busy} onClick={() => void pick()}>Choose folder…</button>}
                 </div>
               </>
             )}
