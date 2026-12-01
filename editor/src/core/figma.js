@@ -132,7 +132,7 @@ export const isMain = (n) => !!n && n.component?.kind === 'main';
 export const isSet = (n) => !!n && n.component?.kind === 'set';
 export const isInstance = (n) => !!n && n.component?.kind === 'instance';
 
-export const COMPONENT = '#9747FF';
+export const COMPONENT = '#111111';
 
 /** Wraps the selection in a component, or turns each selected frame into one (Figma's Create component). */
 export function createComponent(store) {

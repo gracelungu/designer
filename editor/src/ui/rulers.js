@@ -3,7 +3,7 @@
 
 const SIZE = 20;
 const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
-const GUIDE = '#F24822';
+const GUIDE = '#111111';
 
 export class Rulers {
   constructor(editor) {
@@ -108,7 +108,7 @@ export class Rulers {
     if (box) {
       const a = (axis === 'x' ? box.x : box.y) * zoom + off;
       const b = (axis === 'x' ? box.x + box.w : box.y + box.h) * zoom + off;
-      c.fillStyle = 'rgba(13,153,255,0.16)';
+      c.fillStyle = 'rgba(12,140,233,0.16)';
       if (axis === 'x') c.fillRect(a, 0, b - a, h); else c.fillRect(0, a, w, b - a);
     }
     const step = STEPS.find((s) => s * zoom >= 50) || STEPS[STEPS.length - 1];
@@ -133,7 +133,7 @@ export class Rulers {
     }
     c.stroke();
     if (box) {
-      c.fillStyle = '#0D99FF';
+      c.fillStyle = '#0C8CE9';
       for (const wv of axis === 'x' ? [box.x, box.x + box.w] : [box.y, box.y + box.h]) {
         const p = wv * zoom + off;
         const label = String(Math.round(wv));

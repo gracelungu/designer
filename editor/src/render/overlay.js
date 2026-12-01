@@ -295,7 +295,7 @@ export function renderOverlay(editor) {
     const pts = o.pencil.map((p) => editor.toScreen(p));
     s += `<polyline points="${poly(pts)}" fill="none" stroke="#111" stroke-width="${Math.max(1, (o.pencilWidth || 2) * store.view.zoom)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
-  // components and their instances are selected in purple, like Figma
+  // components and their instances get their own selection color (our black, not Figma's purple)
   if (store.selection.length && store.selection.every((id) => inComponent(store, id))) s = s.split(SEL).join(COMPONENT);
   return s;
 }
