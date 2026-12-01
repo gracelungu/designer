@@ -419,7 +419,7 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
   await check('Toolbar has its tool groups and the Design / Draw / Code switch', async () => {
     const groups = await page.locator('.dz-tb-more').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
     assert(JSON.stringify(groups) === JSON.stringify(['Select and navigate', 'Frames and areas', 'Shapes and media', 'Pen and pencil', 'Text', 'Code']), 'groups ' + groups);
-    const modes = await page.locator('.dz-tb-mode').evaluateAll((els) => els.map((e) => e.textContent));
+    const modes = await page.locator('.dz-tb-mode').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
     assert(JSON.stringify(modes) === JSON.stringify(['Design', 'Draw', 'Code']), 'modes ' + modes);
     assert(await page.locator('.dz-tb-mode').count() === 3, 'modes');
     await page.locator('[data-mode="draw"]').click();

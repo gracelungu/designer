@@ -11,7 +11,7 @@ export const ICONS = {
   actions: s('<rect x="1.5" y="3" width="13" height="10" rx="2"/><path d="M4.5 6.5l2 1.5-2 1.5M8.5 10h3"/>'),
   drawMode: s('<path d="M3 12.5c1.5-3 3.5-6.5 5.2-6.5 1.3 0-.8 4.4.5 4.4 1 0 2-2.9 3-2.9.8 0 .3 2.8 1.3 2.8"/>'),
   designMode: s('<rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 5.5h12M5.5 5.5V14"/><path d="M8.5 8l4 1.8-1.8.5-.6 1.8z" fill="currentColor" stroke-width="0.8"/>'),
-  devModeCode: s('<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3L7 13"/>'),
+  codeMode: s('<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3L7 13"/>'),
   search: s('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/>'),
   imageVideo: s('<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="6" cy="6.5" r="1.3"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/>'),
   move: s('<path d="M3.5 2.5l9 5-4.2 1.1-1.8 4.2z"/>'),

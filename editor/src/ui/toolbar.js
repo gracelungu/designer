@@ -108,18 +108,18 @@ export class Toolbar {
     this.actionsBtn.addEventListener('click', () => this.openActions());
     tools.append(comment, this.actionsBtn);
 
-    // mode switch, as text, at the start of the dock
+    // mode switch at the start of the dock
     const modes = h('div', { class: 'dz-tb-modes', role: 'radiogroup', 'aria-label': 'Mode' });
-    const mode = (id, label, onClick, extra = '') => {
-      const b = h('button', { class: `dz-tb-mode ${extra}`, role: 'radio', 'data-mode': id, 'aria-label': label, title: label }, label);
+    const mode = (id, label, icon, onClick, extra = '') => {
+      const b = h('button', { class: `dz-tb-mode ${extra}`, role: 'radio', 'data-mode': id, 'aria-label': label, title: label, html: icon });
       b.addEventListener('click', onClick);
       modes.append(b);
       return b;
     };
     this.modeBtns = {
-      design: mode('design', 'Design', () => { if (this.devMode()) this.onDevMode(); ed.setMode('design'); }),
-      draw: mode('draw', 'Draw', () => { if (this.devMode()) this.onDevMode(); ed.setMode('draw'); }),
-      dev: mode('dev', 'Code', () => this.onDevMode(), 'dz-tb-dev'),
+      design: mode('design', 'Design', ICONS.designMode, () => { if (this.devMode()) this.onDevMode(); ed.setMode('design'); }),
+      draw: mode('draw', 'Draw', ICONS.drawMode, () => { if (this.devMode()) this.onDevMode(); ed.setMode('draw'); }),
+      dev: mode('dev', 'Code', ICONS.codeMode, () => this.onDevMode(), 'dz-tb-dev'),
     };
     // the Code view is a switch so hosts and tests can toggle it directly
     this.dev = this.modeBtns.dev;
