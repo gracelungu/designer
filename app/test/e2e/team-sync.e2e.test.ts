@@ -36,7 +36,7 @@ it('automatically publishes from one Designer window and joins and updates from 
     });
     const page = await browser.newPage();
     page.setDefaultTimeout(7500);
-    await page.goto(server.url);
+    await page.goto(`${server.url}#canvas`);
     await page.getByText(path === alice ? 'alice' : 'bob', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Version history', exact: true }).click();
     return page;

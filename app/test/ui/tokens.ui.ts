@@ -43,7 +43,7 @@ describe('smoke (browser): one source of truth for tokens', () => {
     browser = await chromium.launch();
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('pageerror', (e: Error) => errors.push(e.message));
-    await page.goto(server.url);
+    await page.goto(`${server.url}#canvas`);
     await page.getByRole('switch', { name: 'Dev Mode' }).waitFor();
   });
   afterAll(async () => {

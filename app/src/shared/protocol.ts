@@ -296,6 +296,8 @@ export interface CanvasComment {
   at: number;
   resolved: boolean;
   replies: { author: string; text: string; at: number }[];
+  /** The design file it belongs to, when not the repo's main file (see server/home.ts). */
+  file?: string;
 }
 
 /** One frame of a shareable preview, drawn by the canvas. */
@@ -624,3 +626,69 @@ export type ServerMessage =
   | { type: 'review'; review: VisualReview }
   | { type: 'share-step'; step: ShareStep; state: 'running' | 'done' | 'skipped' | 'error'; detail?: string }
   | { type: 'error'; text: string };
+
+// ----- Home: organizations, projects and design files (see server/home.ts for the mapping) -----
+export type OrgHost = 'github' | 'azure' | 'gitlab' | 'bitbucket' | 'other' | 'local';
+
+export interface HomeOrg {
+  /** `github:acme`, `azure:contoso`, or `local` for repos with no remote. */
+  id: string;
+  name: string;
+  host: OrgHost;
+  projects: number;
+  web?: string;
+}
+
+/** A drawing of a file's first frames, for its card. */
+export interface FileSketch {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  background: string;
+  shapes: { x: number; y: number; w: number; h: number; kind: 'rect' | 'ellipse' | 'text' | 'code'; fill?: string; r: number; depth: number }[];
+}
+
+export interface DesignFile {
+  /** `canvas` is the repo's main file (.designer/canvas.json); others are .designer/files/<id>.json. */
+  id: string;
+  /** The repo (or Designer's own folder, for drafts). */
+  project: string;
+  name: string;
+  updatedAt: number;
+  createdAt?: number;
+  pages: string[];
+  sketch: FileSketch;
+  /** Committed to git, so teammates get it. Otherwise it is only on this computer. */
+  shared: boolean;
+  /** The canvas rendered a card image for it on this computer (else the card draws its sketch). */
+  thumb?: boolean;
+}
+
+export interface HomeProject {
+  path: string;
+  name: string;
+  org: string;
+  branch?: string;
+  remote?: string;
+  files: DesignFile[];
+  updatedAt?: number;
+  openedAt?: number;
+  relay: boolean;
+}
+
+export interface HomeData {
+  orgs: HomeOrg[];
+  projects: HomeProject[];
+  /** Files in Designer's own folder, not in any repo. */
+  drafts: DesignFile[];
+  draftsPath: string;
+}
+
+export interface RemoteRepo {
+  name: string;
+  description?: string;
+  url: string;
+  updatedAt?: number;
+  private: boolean;
+}

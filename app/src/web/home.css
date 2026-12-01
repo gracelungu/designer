@@ -1,0 +1,112 @@
+/* Home: organization switcher, Recents / Drafts / All projects and a card grid, in Designer's own colours.
+   Kept in its own file so it never collides with the editor and dialog styles. */
+.home { position: fixed; inset: 0; z-index: 40; display: flex; background: var(--bg); color: var(--text); font-size: 13px; }
+.home-side { width: 240px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px 12px; border-right: 1px solid var(--line); overflow: auto; -webkit-app-region: drag; }
+.home-side > * { -webkit-app-region: no-drag; }
+.app.mac ~ .home .home-side, .home.mac .home-side { padding-top: 38px; }
+.home-switch-wrap { position: relative; margin-bottom: 6px; }
+.home-switch { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.home-switch:hover { background: var(--bg-2); }
+.home-switch-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-host { margin-left: auto; font-size: 10.5px; font-weight: 500; padding: 1px 6px; border-radius: 4px; background: var(--bg-2); color: var(--muted); white-space: nowrap; }
+.home-avatar { display: inline-grid; place-items: center; flex: none; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-weight: 700; line-height: 1; }
+.home-search { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; margin: 0 0 8px; border-radius: 8px; background: var(--bg-2); color: var(--muted); }
+.home-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); }
+.home-nav { display: flex; flex-direction: column; gap: 1px; }
+.home-nav button { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; text-align: left; color: var(--text); }
+.home-nav button:hover { background: var(--bg-2); }
+.home-nav button.on { background: var(--bg-3); font-weight: 600; }
+.home-nav button svg { flex: none; color: var(--muted); }
+.home-nav button.on svg { color: var(--text); }
+.home-nav-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-side-label { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 16px 10px 6px; border-top: 1px solid var(--line); margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-side-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); text-align: left; margin-top: 12px; }
+.home-side-card:hover { background: var(--bg-2); }
+.home-side-card span { color: var(--muted); font-size: 12px; }
+
+.home-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.home-head { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 14px 32px 8px; -webkit-app-region: drag; }
+.home-head > * { -webkit-app-region: no-drag; }
+.home-head h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.home-title-org { display: inline-flex; align-items: center; gap: 14px; }
+.home-crumb { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 4px; margin-right: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.home-crumb:hover { background: var(--bg-2); color: var(--text); }
+.home-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 32px 40px; }
+.home-bar { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; min-height: 32px; flex-wrap: wrap; }
+.home-note { margin: 0; color: var(--muted); max-width: 680px; line-height: 1.5; flex: 1; min-width: 240px; }
+.home-tabs { display: flex; gap: 4px; flex: 1; }
+.home-tabs button { height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-weight: 500; }
+.home-tabs button:hover { color: var(--text); }
+.home-tabs button.on { background: var(--bg-2); color: var(--text); font-weight: 600; }
+.home-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.home-select { height: 30px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--bg); }
+.home-seg { display: flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.home-seg button { width: 30px; height: 28px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.home-seg button.on { background: var(--bg-3); color: var(--text); }
+
+.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; align-content: start; }
+.home-grid.projects { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.home-file, .home-project { position: relative; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); overflow: visible; text-align: left; color: var(--text); cursor: pointer; outline: none; }
+.home-file:hover, .home-project:hover, .home-file:focus-visible, .home-project:focus-visible { border-color: var(--line-2); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); }
+.home-file:focus-visible, .home-project:focus-visible { box-shadow: 0 0 0 2px var(--primary); }
+.home-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 11px 11px 0 0; border-bottom: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; }
+.home-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 12px; }
+.home-sketch { width: 100%; height: 100%; padding: 8px; }
+.home-empty-thumb { color: var(--faint); font-size: 12px; }
+.home-thumb-badge { position: absolute; top: 10px; left: 10px; }
+.home-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; background: var(--primary); color: var(--on-primary); font-size: 10.5px; font-weight: 600; white-space: nowrap; margin-left: 6px; }
+.home-thumb-badge .home-pill { margin: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.home-card-meta { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; min-width: 0; }
+.home-file-icon, .home-folder-icon { flex: none; display: grid; place-items: center; }
+.home-folder-icon { color: var(--muted); }
+.home-folder-icon.big svg { width: 36px; height: 36px; }
+.home-folder-icon.muted { color: var(--faint); }
+.home-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.home-card-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; }
+.home-card-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-more { opacity: 0; flex: none; }
+.home-file:hover .home-more, .home-file:focus-within .home-more { opacity: 1; }
+.home-rename { height: 24px; font-weight: 600; width: 100%; }
+.home-menu { position: absolute; z-index: 5; right: 8px; bottom: 44px; min-width: 160px; padding: 4px; border-radius: 10px; background: var(--menu-bg); color: var(--menu-text); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.home-menu button { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: left; }
+.home-menu button:hover { background: rgba(255, 255, 255, 0.12); }
+.home-menu .home-card-sub { color: var(--menu-muted); }
+.home-menu.switcher { left: 0; right: auto; top: 40px; bottom: auto; width: 260px; z-index: 10; }
+.home-menu.switcher button { height: 44px; }
+.home-menu-label { font-size: 11px; color: var(--menu-muted); padding: 6px 10px 4px; }
+.home-menu-sep { height: 1px; background: rgba(255, 255, 255, 0.12); margin: 4px 0; }
+
+.home-project-covers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 14px 0; }
+.home-cover { aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.home-cover .home-thumb { aspect-ratio: auto; height: 100%; border: 0; border-radius: 0; }
+.home-cover .home-thumb img { padding: 4px; }
+.home-cover.empty { border: 1px dashed var(--line-2); }
+.home-project .home-card-meta { padding-top: 12px; }
+
+.home-new-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 200px; border: 1px dashed var(--line-2); border-radius: 12px; background: transparent; color: var(--muted); font-weight: 500; }
+.home-new-card:hover:not(:disabled) { color: var(--text); background: var(--bg-2); }
+.home-new-plus { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); }
+
+.home-rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.home-file.row { flex-direction: row; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.home-file.row .home-card-meta { flex: 1; padding: 10px 8px; }
+.home-file.row:hover { background: var(--bg-2); box-shadow: none; }
+.home-file.row .home-menu { bottom: auto; top: 40px; }
+
+.home-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 64px 16px; color: var(--muted); text-align: center; border: 1px dashed var(--line-2); border-radius: 12px; }
+.home-empty strong { color: var(--text); font-size: 14px; }
+.home-empty span { max-width: 420px; line-height: 1.5; }
+.home-empty .btn { margin-top: 6px; }
+.home-empty.small { padding: 18px; align-items: flex-start; text-align: left; }
+.home-section { margin-top: 36px; }
+.home-section h3 { margin: 0 0 12px; font-size: 14px; }
+.home-remote { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.home-remote li { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.home-project-facts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.home-fact { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--bg-2); color: var(--muted); font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-fact.mono { font-size: 11px; }
+
+@media (max-width: 760px) {
+  .home-side { display: none; }
+  .home-head, .home-body { padding-left: 16px; padding-right: 16px; }
+}

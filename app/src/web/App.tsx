@@ -25,6 +25,7 @@ import { VersionsPanel } from './components/Versions';
 import { ImportRepository } from './components/ImportRepository';
 import { BranchesPanel } from './components/BranchesPanel';
 import { ComponentProperties } from './components/ComponentProperties';
+import { Home, markViewed } from './components/Home';
 
 interface Status {
   claude: ClaudeInstall;
@@ -103,6 +104,9 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const drift = tokens.report?.summary.drift ?? 0;
   const [modal, setModal] = useState<'save' | 'share' | 'figma' | null>(null);
   const [importing, setImporting] = useState<'projects' | 'folder'>();
+  // Designer opens on its home screen: organizations, projects and files. `#canvas` skips it (tests).
+  const [home, setHome] = useState(() => window.location.hash !== '#canvas');
+  const [openFile, setOpenFile] = useState<{ id: string; name: string }>();
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [openingProject, setOpeningProject] = useState(false);
   const openingRef = useRef(false);
@@ -126,6 +130,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const host = hostRef.current;
   const editor = host.editor;
   useSelectionTick(editor);
+  useEffect(() => editor.store.on((ch) => { if (ch.has('doc')) setOpenFile((f) => (f?.id === host.file?.id && f?.name === host.file?.name ? f : host.file)); }), [editor, host]);
   const syncRef = useRef<SyncController>(undefined);
   if (!syncRef.current) syncRef.current = new SyncController({ store: editor.store, measure: (id) => host.measureStory(id), reloadLive: () => host.reloadLive(), api });
   const sync = syncRef.current;
@@ -460,6 +465,8 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   );
 
   const fileItems = [
+    { label: 'Back to files', action: () => setHome(true) },
+    '-',
     { label: 'Projects…', action: () => setImporting('projects') },
     { label: 'Import repository…', action: () => setImporting('folder') },
     { label: 'Import from Figma…', action: () => setModal('figma') },
@@ -477,7 +484,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   ].filter(Boolean);
   const openMainMenu = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    showMenu(mainMenu(editor, { file: fileItems }), r.left, r.bottom + 4, { className: 'dz-menu-dark' });
+    showMenu(mainMenu(editor, { file: fileItems.slice(2), backToFiles: () => setHome(true) }), r.left, r.bottom + 4, { className: 'dz-menu-dark' });
   };
   const openFileMenu = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -494,7 +501,15 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
       {badge ? <span className="nav-badge">{badge}</span> : null}
     </button>
   );
-  const fileName = project?.name ?? 'Untitled';
+  const fileName = openFile?.name ?? project?.name ?? 'Untitled';
+  /** Opens a design file from the home screen: `path` is its repo, or null for a draft. */
+  const openFromHome = async (path: string | null, file: string) => {
+    await host.flush().catch(() => undefined);
+    const r = await api<{ reload: boolean }>('/api/home/open', { path, file });
+    if (r.reload) await host.load();
+    setLeft('file');
+    setHome(false);
+  };
 
   return (
     <div className={`app ui3 ${minimized ? 'minimized' : ''} ${uiHidden ? 'ui-hidden' : ''} ${status.platform === 'darwin' && window.designerNative ? 'mac' : ''}`}>
@@ -529,7 +544,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M6 3v10" stroke="currentColor" strokeWidth="1.2" /></svg>
             </button>
           </div>
-          <div className="file-sub">{project ? (git?.isRepo ? `${git.branch}${git.behind ? ` · ${git.behind} new from the team` : ''}` : 'Folder') : 'Drafts'}</div>
+          <div className="file-sub">{project ? `${project.name}${git?.isRepo ? ` · ${git.branch}${git.behind ? ` · ${git.behind} new from the team` : ''}` : ''}` : 'Drafts'}</div>
           {capsError && left === 'chat' && <div className="error-box" style={{ margin: 8 }}>{capsError}</div>}
           <div className={`pane file-pane ${left === 'file' ? '' : 'hidden'}`}>
             <Adopt el={host.pagesEl} className="pages-slot" />
@@ -683,6 +698,15 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
         </aside>
       </div>
 
+      {home && workspaceReady && (
+        <Home
+          current={{ project: project?.path ?? null, file: openFile?.id ?? 'canvas', name: fileName }}
+          onOpen={openFromHome}
+          onImport={() => setImporting('folder')}
+          onClose={() => setHome(false)}
+          onToast={(text) => setToast({ text })}
+        />
+      )}
       {importing && (
         <ImportRepository
           home={status.home}
@@ -698,6 +722,8 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           onOpen={async (path, rescan) => {
             if (path !== project?.path) await host.flush();
             const info = await api<ProjectInfo>('/api/project', { path, setup: false, rescan });
+            setHome(false);
+            markViewed(info.path, 'canvas');
             // Progress and the component list live in Assets, also after the dialog is closed.
             setLeft('assets');
             return info;

@@ -119,7 +119,7 @@ export declare function pinTarget(store: Store, chain: string[] | null): string 
 export declare class PagesPanel { constructor(editor: Editor, el: HTMLElement); }
 export declare class AssetsPanel { constructor(editor: Editor, el: HTMLElement, opts?: { extra?: HTMLElement }); }
 export declare class Presenter { constructor(editor: Editor); open(startId?: string): boolean; close(): void; }
-export declare function mainMenu(editor: Editor, opts?: { file?: any[]; help?: any[] }): any[];
+export declare function mainMenu(editor: Editor, opts?: { file?: any[]; help?: any[]; backToFiles?: () => void }): any[];
 export declare function zoomMenu(editor: Editor): any[];
 export declare function contextMenu(editor: Editor, opts?: any): any[];
 export declare function actions(editor: Editor): Record<string, { label: string; key: string; run: () => void; enabled: () => boolean }>;

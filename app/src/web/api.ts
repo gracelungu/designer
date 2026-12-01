@@ -87,3 +87,8 @@ export const socket = new Socket();
 export function reviewImage(id: string, file: string, bust = '') {
   return `/api/review-image?id=${encodeURIComponent(id)}&file=${encodeURIComponent(file)}&token=${encodeURIComponent(token())}${bust ? `&v=${bust}` : ''}`;
 }
+
+/** The card image for a design file (rendered by the canvas when it was last saved on this computer). */
+export function fileThumb(project: string | null, file: string, bust: number) {
+  return `/api/home/thumb?file=${encodeURIComponent(file)}${project ? `&path=${encodeURIComponent(project)}` : ''}&token=${encodeURIComponent(token())}&v=${Math.round(bust)}`;
+}
