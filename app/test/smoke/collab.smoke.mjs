@@ -84,7 +84,7 @@ try {
   page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-  await page.goto(server.url);
+  await page.goto(`${server.url}#canvas`);
   await page.waitForSelector('.canvas-root');
   await page.waitForTimeout(500);
 

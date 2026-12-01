@@ -7,7 +7,7 @@ import { friendlyGitError } from './share.js';
 const run = promisify(execFile);
 const CONFIG = 'designer.autoSyncBranch';
 const gitError = (error: unknown) => friendlyGitError(error).replace(/(https?:\/\/)[^\s/@]+@/g, '$1');
-const isDesignPath = (path: string) => path === WORKSPACE_MANIFEST || path === '.designer/canvas.json' || /^\.designer\/comments\/[\w-]{1,64}\.json$/.test(path);
+const isDesignPath = (path: string) => path === WORKSPACE_MANIFEST || path === '.designer/canvas.json' || /^\.designer\/files\/[a-z0-9][a-z0-9-]{0,63}\.json$/.test(path) || /^\.designer\/comments\/[\w-]{1,64}\.json$/.test(path);
 
 async function git(cwd: string, ...args: string[]) {
   return (await run('git', args, {
