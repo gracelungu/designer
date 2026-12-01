@@ -382,6 +382,39 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
     assert(s.nodes[s.sel[0]].type === 'star', 'star');
   });
 
+
+  await check('Alt+Mod+K makes a component; instances follow the main', async () => {
+    await press('Escape'); await press('r');
+    await drag(await canvasPoint(300, 600), await canvasPoint(380, 660));
+    await press('Alt+' + MOD + '+k');
+    const s = await store();
+    const main = s.nodes[s.sel[0]];
+    assert(main.component && main.component.kind === 'main', 'not a component');
+    const inst = await S(async (id) => { const F = await import('/src/core/figma.js'); return F.createInstance(window.designer.store, id); }, main.id);
+    await S(([id]) => { const st = window.designer.store; const m = st.get(id); st.checkpoint(); st.get(m.children[0]).fills = [{ type: 'solid', color: '#FF0000', opacity: 1 }]; st.commit(); }, [main.id]);
+    const i = await node(inst);
+    const kid = await node(i.children[0]);
+    assert(i.component.kind === 'instance', 'no instance');
+    assert(JSON.stringify(kid.fills).includes('FF0000'), 'instance did not follow main: ' + JSON.stringify(kid.fills));
+  });
+
+  await check('Pages: add and switch keeps each page\'s layers', async () => {
+    const before = (await store()).root.length;
+    await S(async () => (await import('/src/core/figma.js')).addPage(window.designer.store, 'Page 2'));
+    assert((await store()).root.length === 0, 'new page not empty');
+    const pages = await S(async () => (await import('/src/core/figma.js')).pages(window.designer.store).map((p) => p.id));
+    await S(async (id) => (await import('/src/core/figma.js')).switchPage(window.designer.store, id), pages[0]);
+    assert((await store()).root.length === before, 'first page lost layers');
+  });
+
+  await check('Shift+R toggles rulers', async () => {
+    await page.mouse.click(5, 300);
+    await press('Shift+r');
+    assert(await page.locator('.dz-rulers.on').count() === 1, 'rulers off');
+    await press('Shift+r');
+    assert(await page.locator('.dz-rulers.on').count() === 0, 'rulers stuck on');
+  });
+
   await shot('after-tests');
   await browser.close();
   server.close();

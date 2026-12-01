@@ -4,6 +4,8 @@ import * as C from '../core/commands.js';
 import { showMenu, closeMenu, toast } from './dom.js';
 import { hitTest } from '../core/hittest.js';
 import { pickTarget } from '../tools/select.js';
+import { actions, contextMenu } from './menus.js';
+import * as F from '../core/figma.js';
 
 // Keys typed in fields, or anywhere inside an element marked data-canvas-keys="off" (a host app's chat, say), stay there.
 const isTyping = (t) => t && (t.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [data-canvas-keys="off"]'));
@@ -32,10 +34,17 @@ export const SHORTCUTS = [
     ['Distribute', 'Alt Shift H / V'], ['Tidy up', 'Ctrl Alt T'], ['Flip horizontal / vertical', 'Shift H / Shift V'],
     ['Show / hide', 'Shift Mod H'], ['Lock / unlock', 'Shift Mod L'], ['Nudge', 'Arrows (Shift for 10)'],
   ]],
+  ['Components', [
+    ['Create component', 'Alt Mod K'], ['Detach instance', 'Alt Mod B'], ['Use as mask', 'Ctrl Mod M'],
+    ['Union / subtract', 'Alt Shift U / S'], ['Intersect / exclude', 'Alt Shift I / E'], ['Swap fill and stroke', 'Shift X'],
+  ]],
   ['View', [
     ['Zoom in / out', 'Mod + / Mod -'], ['Zoom to 100%', 'Shift 0'], ['Zoom to fit', 'Shift 1'], ['Zoom to selection', 'Shift 2'],
-    ['Zoom with the wheel', 'Mod scroll'], ['Pan', 'Space drag'],
+    ['Zoom with the wheel', 'Mod scroll'], ['Pan', 'Space drag'], ['Next / previous frame', 'N / Shift N'],
+    ['Rulers', 'Shift R'], ['Layout guides', 'Shift G'], ['Pixel grid', "Shift '"], ['Outlines', 'Mod Y'],
+    ['Minimize UI', 'Shift Mod \\'], ['Show / hide UI', 'Mod \\'], ['Dev Mode', 'Shift D'], ['Present', 'Alt Mod Enter'],
   ]],
+  ['Export', [['Copy as PNG', 'Shift Mod C'], ['Export selection', 'Shift Mod E'], ['Paste to replace', 'Shift Mod R']]],
   ['While drawing or resizing', [
     ['Keep proportions / 45°', 'Shift'], ['From the center', 'Alt'], ['Ignore snapping', 'Mod'], ['Rotate in 15° steps', 'Shift'],
   ]],
@@ -48,6 +57,28 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
 
   const viewportRect = () => editor.viewRect();
   const offs = [];
+  const A = actions(editor);
+  if (!editor.showShortcuts) editor.showShortcuts = () => import('./sheet.js').then((m) => m.showShortcutsSheet());
+  if (!onShortcuts) onShortcuts = () => editor.showShortcuts();
+  editor.renameSelected = () => layers && layers.renameSelected();
+  editor.pasteClipboard = () => clipboard && C.paste(store, clipboard, { viewportRect: viewportRect() });
+  editor.pasteToReplace = () => {
+    if (!clipboard || !store.selection.length) return;
+    const targets = store.selected();
+    store.transact(() => {
+      const out = [];
+      for (const t of targets) {
+        const ids = store.insertClones(clipboard.nodes.map((n) => (clipboard.roots.includes(n.id) ? { ...n, parent: null } : n)), t.parent, store.indexInParent(t.id) + 1);
+        const b = store.selectionBox(ids);
+        const tb = store.worldBox(t.id);
+        for (const id of ids) store.moveBy(id, Math.round(tb.x + tb.w / 2 - (b.x + b.w / 2)), Math.round(tb.y + tb.h / 2 - (b.y + b.h / 2)));
+        store.remove(t.id);
+        out.push(...ids);
+      }
+      store.selection = out;
+    });
+    store.emit('selection');
+  };
   const listen = (target, type, fn) => { target.addEventListener(type, fn); offs.push(() => target.removeEventListener(type, fn)); };
 
   listen(window, 'keydown', (e) => {
@@ -70,6 +101,23 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
 
     // ---- with Cmd/Ctrl ----
     if (mod) {
+      if (code === 'KeyK' && e.altKey) return run(A.component.run);
+      if (code === 'KeyK' && !e.shiftKey) return run(() => editor.ui('actions'));
+      if (code === 'KeyB' && e.altKey) return run(A.detach.run);
+      if (code === 'KeyM' && (e.ctrlKey && (e.metaKey || e.altKey))) return run(A.mask.run);
+      if (code === 'KeyY' && !e.shiftKey) return run(A.outlines.run);
+      if (code === 'Backslash') return run(e.shiftKey ? A.minimize.run : A.hideUI.run);
+      if (code === 'KeyC' && e.shiftKey) return run(A.copyPNG.run);
+      if (code === 'KeyE' && e.shiftKey) return run(A.exportSel.run);
+      if (code === 'KeyR' && e.shiftKey) return run(A.pasteReplace.run);
+      if (code === 'Quote' && e.shiftKey) return run(A.snapPixel.run);
+      if (code === 'KeyA' && e.shiftKey) return run(A.selectInverse.run);
+      if (code === 'KeyA' && e.altKey) return run(A.selectMatching.run);
+      if (code === 'KeyX' && e.shiftKey) return run(A.strike.run);
+      if (e.key === 'Enter' && e.altKey) return run(A.present.run);
+      if (code === 'KeyL' && e.altKey && !e.shiftKey) return run(A.alignTextLeft.run);
+      if (code === 'KeyT' && e.altKey && !e.ctrlKey) return run(A.alignTextCenter.run);
+      if (code === 'KeyR' && e.altKey) return run(A.alignTextRight.run);
       if (k === 'z' && !e.shiftKey) return run(() => store.undo());
       if ((k === 'z' && e.shiftKey) || k === 'y') return run(() => store.redo());
       if (k === 'd') return run(() => C.duplicate(store));
@@ -105,6 +153,11 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
 
     // ---- with Alt ----
     if (e.altKey) {
+      if (e.shiftKey && code === 'KeyU') return run(A.union.run);
+      if (e.shiftKey && code === 'KeyS') return run(A.subtract.run);
+      if (e.shiftKey && code === 'KeyI') return run(A.intersect.run);
+      if (e.shiftKey && code === 'KeyE') return run(A.exclude.run);
+      if (/^Digit[1-3]$/.test(code)) return run(() => editor.ui('panel', { tab: { Digit1: 'file', Digit2: 'assets', Digit3: 'libraries' }[code] }));
       const map = { KeyA: 'left', KeyD: 'right', KeyH: 'hcenter', KeyW: 'top', KeyS: 'bottom', KeyV: 'vcenter' };
       if (e.shiftKey && code === 'KeyH') return run(() => C.distribute(store, 'h'));
       if (e.shiftKey && code === 'KeyV') return run(() => C.distribute(store, 'v'));
@@ -149,6 +202,12 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
       if (code === 'KeyP') return run(() => editor.setTool('pencil'));
       if (code === 'KeyH') return run(() => C.flip(store, 'x'));
       if (code === 'KeyV') return run(() => C.flip(store, 'y'));
+      if (code === 'KeyR') return run(A.rulers.run);
+      if (code === 'KeyG') return run(A.layoutGuides.run);
+      if (code === 'Quote') return run(A.pixelGrid.run);
+      if (code === 'KeyD') return run(A.devMode.run);
+      if (code === 'KeyX') return run(A.swapFillStroke.run);
+      if (code === 'KeyN') return run(A.prevFrame.run);
       if (code === 'KeyC') return run(() => { editor.comments.showAlways = !editor.comments.showAlways; editor.comments.render(); toast(editor.comments.showAlways ? 'Showing comments' : 'Comments hidden outside comment mode'); });
       if (code === 'Slash') return run(() => onShortcuts && onShortcuts());
       if (code === 'Enter') return;
@@ -156,6 +215,7 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
     }
     const tools = { v: 'move', k: 'scale', h: 'hand', f: 'frame', a: 'frame', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', t: 'text', c: 'comment' };
     if (tools[k]) return run(() => editor.setTool(tools[k]));
+    if (k === 'n') return run(A.nextFrame.run);
     if (code === 'BracketRight') return run(() => C.reorder(store, 'front'));
     if (code === 'BracketLeft') return run(() => C.reorder(store, 'back'));
     if (/^[0-9]$/.test(k) && store.selection.length) return run(() => C.setOpacity(store, k === '0' ? 1 : +k / 10));
@@ -210,40 +270,13 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
     const chain = hitTest(store, p, 4 / store.view.zoom);
     const target = pickTarget(store, chain, e.metaKey || e.ctrlKey);
     if (target && !store.selection.includes(target)) store.select([target]);
-    const has = store.selection.length > 0;
-    const sel = store.selected();
-    const items = [
-      { label: 'Copy', shortcut: 'Mod C', disabled: !has, action: () => { clipboard = C.copy(store); try { navigator.clipboard.writeText(JSON.stringify(clipboard)); } catch { /* blocked */ } } },
-      { label: 'Paste here', shortcut: '', disabled: !clipboard, action: () => {
-        const ids = C.paste(store, clipboard, { viewportRect: viewportRect(), intoSelection: false });
-        const b = store.selectionBox(ids);
-        if (b) store.transact(() => ids.forEach((id) => store.moveBy(id, Math.round(p.x - b.x), Math.round(p.y - b.y))));
-      } },
-      { label: 'Duplicate', shortcut: 'Mod D', disabled: !has, action: () => C.duplicate(store) },
-      { label: 'Delete', shortcut: 'Delete', disabled: !has, action: () => C.deleteSelection(store) },
-      '-',
-      { label: 'Bring to front', shortcut: ']', disabled: !has, action: () => C.reorder(store, 'front') },
-      { label: 'Bring forward', shortcut: 'Mod ]', disabled: !has, action: () => C.reorder(store, 'forward') },
-      { label: 'Send backward', shortcut: 'Mod [', disabled: !has, action: () => C.reorder(store, 'backward') },
-      { label: 'Send to back', shortcut: '[', disabled: !has, action: () => C.reorder(store, 'back') },
-      '-',
-      { label: 'Group selection', shortcut: 'Mod G', disabled: !has, action: () => C.group(store) },
-      { label: 'Frame selection', shortcut: 'Alt Mod G', disabled: !has, action: () => C.frameSelection(store) },
-      { label: 'Ungroup', shortcut: 'Shift Mod G', disabled: !sel.some((n) => n.children), action: () => C.ungroup(store) },
-      { label: 'Add auto layout', shortcut: 'Shift A', disabled: !has, action: () => C.addAutoLayout(store) },
-      sel.some((n) => n.layout) ? { label: 'Remove auto layout', shortcut: 'Alt Shift A', action: () => C.removeAutoLayout(store) } : null,
-      '-',
-      { label: 'Flip horizontal', shortcut: 'Shift H', disabled: !has, action: () => C.flip(store, 'x') },
-      { label: 'Flip vertical', shortcut: 'Shift V', disabled: !has, action: () => C.flip(store, 'y') },
-      '-',
-      { label: sel.length && sel.every((n) => !n.visible) ? 'Show' : 'Hide', shortcut: 'Shift Mod H', disabled: !has, action: () => C.toggle(store, 'visible') },
-      { label: 'Lock', shortcut: 'Shift Mod L', disabled: !has, action: () => C.toggle(store, 'locked') },
-      { label: 'Copy properties', shortcut: 'Alt Mod C', disabled: !has, action: () => C.copyProperties(store) },
-      { label: 'Paste properties', shortcut: 'Alt Mod V', disabled: !has, action: () => C.pasteProperties(store) },
-      '-',
-      { label: 'Select all', shortcut: 'Mod A', action: () => C.selectAll(store) },
-      { label: 'Zoom to selection', shortcut: 'Shift 2', disabled: !has, action: () => editor.zoomToSelection() },
-    ].filter(Boolean);
+    const pasteHere = () => {
+      const ids = C.paste(store, clipboard, { viewportRect: viewportRect(), intoSelection: false });
+      const b = store.selectionBox(ids);
+      if (b) store.transact(() => ids.forEach((id) => store.moveBy(id, Math.round(p.x - b.x), Math.round(p.y - b.y))));
+    };
+    const selectLayer = (chain || []).slice().reverse().map((id) => ({ label: store.get(id).name, checked: store.selection.includes(id), action: () => store.select([id]) }));
+    const items = contextMenu(editor, { paste: clipboard, pasteHere, selectLayer: selectLayer.length > 1 ? selectLayer : [] });
     showMenu(items, e.clientX, e.clientY);
   });
 

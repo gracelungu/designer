@@ -1,6 +1,6 @@
 // Creates the canvas editor once, with its toolbar, layers and properties panels, so React can
 // place those panels in the app's own sidebars without remounting them.
-import { bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, LayersPanel, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
+import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
 import { componentKey, type CanvasComment, type CanvasOp, type ComponentEntry, type ComponentSource, type PreviewFrame } from '../../shared/protocol';
 import { api } from '../api';
 import { buildNodes, canvasState, freeSpot, placeAt, selectionContext, storyIds, applySimple } from './convert';
@@ -9,7 +9,12 @@ export interface CanvasHost {
   editor: Editor;
   stage: HTMLDivElement;
   layersEl: HTMLDivElement;
+  pagesEl: HTMLDivElement;
+  assetsEl: HTMLDivElement;
   propsEl: HTMLDivElement;
+  presenter: Presenter;
+  /** Dev Mode switch in the toolbar reads this. */
+  devMode: boolean;
   /** Loads the canvas saved for the open project (or Designer's own folder). */
   load(): Promise<void>;
   /** Finish saving the current canvas before switching projects. */
@@ -51,8 +56,14 @@ export function canvasHost(onAskAI: () => void): CanvasHost {
   const propsEl = document.createElement('div');
   propsEl.className = 'props-host';
   const layers = new LayersPanel(editor, layersEl);
-  new PropertiesPanel(editor, propsEl, { layers });
-  new Toolbar(editor, toolbarEl, { onAskAI });
+  const pagesEl = document.createElement('div');
+  new PagesPanel(editor, pagesEl);
+  const assetsEl = document.createElement('div');
+  assetsEl.className = 'assets-host';
+  new AssetsPanel(editor, assetsEl);
+  new PropertiesPanel(editor, propsEl, { layers, tabs: ['design', 'prototype'] });
+  new Toolbar(editor, toolbarEl, { onAskAI, devMode: () => !!host?.devMode });
+  const presenter = new Presenter(editor);
   bindShortcuts(editor, { layers, onAskAI });
 
   // Save the canvas next to the project (in .designer/canvas.json), so it travels with the repo.
@@ -150,7 +161,11 @@ export function canvasHost(onAskAI: () => void): CanvasHost {
     editor,
     stage,
     layersEl,
+    pagesEl,
+    assetsEl,
     propsEl,
+    presenter,
+    devMode: false,
     async flush() {
       if (loading) throw new Error('Wait for the canvas to open.');
       store.flush();

@@ -7,30 +7,44 @@ svg { display: block; }
 
 .app { height: 100vh; display: flex; flex-direction: column; }
 
-/* top bar */
-.topbar { height: 44px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.logo { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px; border: 0; background: transparent; border-radius: 6px; color: var(--muted); }
-.logo:hover { background: var(--bg-2); }
-.file-name { width: 180px; height: 28px; border: 1px solid transparent; background: transparent; border-radius: 5px; padding: 0 6px; font-weight: 600; font-size: 12px; }
-.file-name:hover { border-color: var(--line); }
-.file-name:focus { outline: none; border-color: var(--sel); }
-.page-name { color: var(--muted); font-size: 12px; }
-.spacer { flex: 1; }
-.icon-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 6px; color: var(--text); }
-.icon-btn:hover:not(:disabled) { background: var(--bg-2); }
-.icon-btn:disabled { color: var(--faint); cursor: default; }
-.zoom-btn { min-width: 56px; height: 30px; border: 0; background: transparent; border-radius: 6px; font-weight: 500; }
-.zoom-btn:hover { background: var(--bg-2); }
-
-.body { flex: 1; min-height: 0; display: flex; }
-.panel { width: 248px; flex: none; background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
+/* Figma UI3 layout: no top bar; file name and pages head the left sidebar, share and present head the right one. */
+.app.ui3 { flex-direction: row; }
+.grow { flex: 1; }
+.panel { width: 241px; flex: none; background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
 .panel.left { border-right: 1px solid var(--line); }
 .panel.right { border-left: 1px solid var(--line); }
-.panel-title { padding: 12px 12px 6px; font-weight: 600; }
+.file-head { height: 48px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 8px; }
+.logo-btn { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px; border: 0; background: transparent; border-radius: 5px; color: var(--muted); }
+.logo-btn:hover { background: var(--bg-2); }
+.file-title { display: flex; flex-direction: column; padding: 0 10px 8px; }
+.file-name { height: 24px; border: 1px solid transparent; background: transparent; border-radius: 5px; padding: 0 4px; margin-left: -5px; font-weight: 600; font-size: 13px; }
+.file-name:hover { border-color: var(--line); }
+.file-name:focus { outline: none; border-color: var(--sel); }
+.file-sub { color: var(--muted); font-size: 11px; }
+.left-tabs { display: flex; gap: 2px; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
+.left-tabs button { height: 24px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-weight: 500; }
+.left-tabs button.on { background: var(--bg-2); color: var(--text); font-weight: 600; }
+.left-tabs button:hover { color: var(--text); }
+.left-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.left-file[hidden], .left-assets[hidden] { display: none; }
+.left-assets { flex: 1; min-height: 0; overflow: auto; }
+.icon-btn { width: 28px; height: 28px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 5px; color: var(--text); }
+.icon-btn:hover:not(:disabled) { background: var(--bg-2); }
+.panel-title { padding: 10px 16px 6px; font-weight: 600; border-top: 1px solid var(--line); }
 #layers { flex: 1; overflow: auto; padding-bottom: 12px; }
+#props { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.right-head { height: 48px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 16px; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #F24E1E; color: #fff; font-weight: 600; font-size: 11px; }
+.present-btn { width: 32px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--text); }
+.present-btn:hover { background: var(--bg-2); }
+.share-btn { height: 28px; padding: 0 12px; border: 0; border-radius: 5px; background: var(--primary); color: var(--on-primary); font-weight: 600; }
 
+.body { flex: 1; min-height: 0; display: flex; }
 .stage { position: relative; flex: 1; min-width: 0; }
 #canvas { position: absolute; inset: 0; }
+.app.minimized .panel.left > :not(.file-head), .app.minimized .panel.right { display: none; }
+.app.minimized .panel.left { position: absolute; z-index: 6; top: 12px; left: 12px; width: auto; border: 0; border-radius: 12px; box-shadow: var(--shadow); }
+.app.ui-hidden .panel, .app.ui-hidden .dz-toolbar { display: none; }
 
 @media (max-width: 900px) {
   .panel { display: none; }

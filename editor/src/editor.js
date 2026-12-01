@@ -15,6 +15,8 @@ import { HandTool } from './tools/hand.js';
 import { CommentTool, CommentLayer } from './tools/comment.js';
 import { CodeLayer } from './render/code.js';
 import { hitTest } from './core/hittest.js';
+import { Rulers } from './ui/rulers.js';
+import { createInstance } from './core/figma.js';
 
 export const TOOL_INFO = {
   move: { label: 'Move', key: 'V' },
@@ -43,6 +45,8 @@ export class Editor {
     this.keys = { space: false, alt: false, shift: false, mod: false };
     this.pointer = { x: 0, y: 0, world: { x: 0, y: 0 }, inside: false };
     this.pendingImages = [];
+    this.viewOptions = { rulers: false, pixelGrid: true, layoutGuides: true, outlines: false, snapToPixel: true, prototype: false, multiplayer: true };
+    try { Object.assign(this.viewOptions, JSON.parse(localStorage.getItem('dz.view') || '{}'), { prototype: false }); } catch { /* private mode */ }
 
     root.classList.add('dz-canvas');
     root.tabIndex = 0;
@@ -72,11 +76,31 @@ export class Editor {
     for (const t of ['frame', 'section', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'image']) this.tools[t] = new ShapeTool(this, t);
     this.lastUsed = { move: 'move', frame: 'frame', shape: 'rect', draw: 'pen' };
 
+    this.rulers = new Rulers(this);
+    this._applyOptions();
     this._bind();
     this.store.on((changes) => this.render(changes));
     const ro = new ResizeObserver(() => { this.render(new Set(['view'])); });
     ro.observe(root);
     this.render(new Set(['doc', 'view']));
+  }
+
+  /** View settings from the zoom menu (rulers, pixel grid, layout guides, outlines…). */
+  setViewOption(key, value = !this.viewOptions[key]) {
+    this.viewOptions[key] = value;
+    try { const { prototype, ...keep } = this.viewOptions; localStorage.setItem('dz.view', JSON.stringify(keep)); } catch { /* private mode */ }
+    this._applyOptions();
+    this.store.emit('options');
+    this.store.emit('doc');
+  }
+  _applyOptions() {
+    this.store.showGuides = this.viewOptions.layoutGuides;
+    this.root.classList.toggle('dz-outlines', !!this.viewOptions.outlines);
+    this.root.classList.toggle('dz-has-rulers', !!this.viewOptions.rulers);
+  }
+  /** Asks the host app to do something outside the canvas (minimize UI, Dev Mode, present, export…). */
+  ui(action, detail = {}) {
+    this.root.dispatchEvent(new CustomEvent('dz:ui', { bubbles: true, detail: { action, ...detail } }));
   }
 
   get tool() { return this.tools[this.activeToolId()] || this.tools.move; }
@@ -155,6 +179,7 @@ export class Editor {
     this.worldEl.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.zoom})`);
     this.code.render();
     this.overlayEl.innerHTML = renderOverlay(this);
+    if (changes.has('view') || changes.has('options')) this.rulers && this.rulers.render();
     this.textEditor.position();
     this.comments.render();
     this.updateCursor();
@@ -239,6 +264,8 @@ export class Editor {
     el.addEventListener('dragover', (e) => { e.preventDefault(); });
     el.addEventListener('drop', (e) => {
       e.preventDefault();
+      const comp = e.dataTransfer?.getData('application/x-dz-component');
+      if (comp) { createInstance(this.store, comp, { at: this.toWorld(e.clientX, e.clientY) }); return; }
       const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
       if (files.length) this.insertImages(files, this.toWorld(e.clientX, e.clientY));
     });

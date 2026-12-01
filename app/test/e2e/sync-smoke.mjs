@@ -118,8 +118,8 @@ try {
 
   await check('app loads with the project and Claude Code', async () => {
     await page.goto(url);
-    await page.waitForSelector('.topbar', { timeout: 15000 });
-    await until(() => page.locator('.topbar .chip b').textContent().then((t) => t === mine.split('/').pop()), 'project chip');
+    await page.waitForSelector('.navbar', { timeout: 15000 });
+    await until(() => page.locator('.file-name-text').textContent().then((t) => t === mine.split('/').pop()), 'project chip');
     await until(() => page.evaluate(() => !!window.__designer), 'canvas');
   });
 
@@ -198,7 +198,7 @@ try {
     writeFileSync(join(other, 'src', 'Button.css'), readFileSync(join(other, 'src', 'Button.css'), 'utf8').replace('#2563eb', '#16a34a').replace('border-radius: 6px', 'border-radius: 10px'));
     git(other, 'commit', '-qam', 'Green, rounder button');
     git(other, 'push', '-q', 'origin', 'main');
-    await page.locator('.topbar button', { hasText: 'Get latest' }).click();
+    await (async () => { await page.locator('.file-name').first().click(); await page.locator('.dz-menu-item', { hasText: 'Get latest' }).click(); })();
     await until(() => designFill().then((c) => c === '#16A34A'), 'the design to turn green', 30000);
     const radius = await page.evaluate(() => { const s = window.__designer.host.editor.store; return s.allIds().map((id) => s.get(id)).find((x) => x.name === 'Button design').radius; });
     if (radius !== 10) throw new Error(`radius is ${radius}`);

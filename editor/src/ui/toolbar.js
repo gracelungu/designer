@@ -14,15 +14,17 @@ const GROUPS = [
 ];
 
 export class Toolbar {
-  constructor(editor, el, { onAskAI } = {}) {
+  constructor(editor, el, { onAskAI, onDevMode, devMode } = {}) {
     this.editor = editor;
     this.el = el;
     this.onAskAI = onAskAI;
+    this.onDevMode = onDevMode || (() => editor.ui('dev-mode'));
+    this.devMode = devMode || (() => false);
     el.className = 'dz-toolbar';
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Tools');
     this.build();
-    editor.store.on((ch) => { if (ch.has('tool') || ch.has('doc')) this.update(); });
+    editor.store.on((ch) => { if (ch.has('tool') || ch.has('doc') || ch.has('options')) this.update(); });
   }
 
   pick(id) {
@@ -57,14 +59,20 @@ export class Toolbar {
       this.el.append(wrap);
     }
     this.el.append(h('span', { class: 'dz-tb-sep' }));
-    const ai = h('button', { class: 'dz-tb-ai', title: 'Ask AI about the selection (K in the workspace)', html: `${ICONS.ai}<span>Ask AI</span>` });
+    const ai = h('button', { class: 'dz-tb-btn dz-tb-actions', title: 'Actions: ask Claude about the selection (/)', 'aria-label': 'Actions', html: ICONS.ai });
     ai.addEventListener('click', () => this.onAskAI && this.onAskAI(ai));
     this.el.append(ai);
+    this.el.append(h('span', { class: 'dz-tb-sep' }));
+    this.dev = h('button', { class: 'dz-tb-dev', title: 'Dev Mode (Shift+D)', 'aria-label': 'Dev Mode', role: 'switch' },
+      h('span', { class: 'dz-tb-dev-icon', html: ICONS.devMode }), h('span', { class: 'dz-tb-dev-track' }, h('span', { class: 'dz-tb-dev-knob' })));
+    this.dev.addEventListener('click', () => this.onDevMode());
+    this.el.append(this.dev);
     this.update();
   }
 
   update() {
     const tool = this.editor.store.tool;
+    if (this.dev) { const on = !!this.devMode(); this.dev.classList.toggle('on', on); this.dev.setAttribute('aria-checked', String(on)); }
     for (const { g, main } of this.buttons) {
       const shown = g.key ? (g.tools.includes(tool) ? tool : this.editor.lastUsed[g.key]) : g.tools[0];
       const info = TOOL_INFO[shown];

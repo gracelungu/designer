@@ -28,6 +28,12 @@ async function openPage(url: string, init?: () => void) {
   return p;
 }
 
+
+const toCode = async (p: Page) => { if (!(await p.locator('.side.right.dev').count())) await p.getByRole('switch', { name: 'Dev Mode' }).click(); await p.locator('.side.right.dev').waitFor(); };
+const toFigma = async (p: Page) => { if (await p.locator('.side.right.dev').count()) await p.getByRole('switch', { name: 'Dev Mode' }).click(); await p.locator('.side.right:not(.dev)').waitFor(); };
+const fileMenu = async (p: Page, label: string | RegExp) => { await p.locator('.file-name').first().click(); await p.locator('.dz-menu-item', { hasText: label }).first().click(); };
+const leftTab = (p: Page, name: string) => p.locator('.navbar').getByRole('button', { name, exact: true }).click();
+
 beforeAll(async () => {
   if (!existsSync(join(STATIC, 'index.html'))) throw new Error('Build the UI first: npm run build');
   process.env.DESIGNER_CLAUDE_PATH = join(APP, 'test', 'fixtures', 'fake-claude.mjs');
@@ -42,25 +48,30 @@ afterAll(async () => {
   srv?.close();
 });
 
-describe('first run onboarding', () => {
-  it('lets you open a project, sketch or try the demo from one screen', async () => {
-    await page.getByRole('heading', { name: 'Welcome to Designer' }).waitFor();
-    expect(await page.getByRole('button', { name: 'Open a project', exact: true }).count()).toBe(1);
-    expect(await page.getByRole('button', { name: 'Start with a blank canvas', exact: true }).count()).toBe(1);
-    await shot('01-welcome');
-    await page.getByRole('button', { name: 'Try the demo', exact: true }).click();
+describe('first open', () => {
+  it('opens straight onto the canvas, with import and projects tucked into the file menu', async () => {
+    await page.locator('.navbar').waitFor();
+    expect(await page.getByRole('heading', { name: 'Welcome to Designer' }).count()).toBe(0);
+    expect(await page.locator('.stage-host').count()).toBe(1);
+    await shot('01-first-open');
+    await page.locator('.file-name').first().click();
+    await page.locator('.dz-menu-item', { hasText: 'Import from Figma' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.mouse.click(700, 400);
   });
 
   it('opens a copy of the demo with its components', async () => {
-    await page.locator('.chip-text b', { hasText: 'Lumen demo' }).waitFor();
+    await fileMenu(page, 'Open project…');
+    await page.getByRole('button', { name: 'Open the demo project' }).click();
+    await page.locator('.file-name-text', { hasText: 'Lumen demo' }).waitFor();
     expect(existsSync(join(workspace, 'Lumen demo', 'src', 'tokens.css'))).toBe(true);
     for (const name of ['Badge', 'Button', 'PriceCard']) await page.getByRole('button', { name, exact: true }).waitFor();
     await shot('04-demo-open');
   });
 
-  it('does not show onboarding on the next launch', async () => {
+  it('does not show a welcome screen on the next launch either', async () => {
     const second = await openPage(srv.url);
-    await second.locator('.topbar').waitFor();
+    await second.locator('.navbar').waitFor();
     expect(await second.getByTestId('onboarding').count()).toBe(0);
     await second.context().close();
   });
@@ -68,7 +79,9 @@ describe('first run onboarding', () => {
 
 describe('chat with Claude Code', () => {
   it('lists Claude Code’s commands and MCP servers', async () => {
-    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+    await page.getByRole('button', { name: 'Claude', exact: true }).click();
+    // The chat began before the demo was opened; a new chat starts in the open project.
+    await page.getByRole('button', { name: 'New chat' }).click();
     await page.getByRole('button', { name: 'Claude Code settings' }).click();
     await page.getByText('MCP servers (1)').waitFor();
     await page.getByText('my-skill').first().waitFor();
@@ -87,7 +100,7 @@ describe('chat with Claude Code', () => {
   });
 
   it('shows what Claude changed under Code', async () => {
-    await page.getByRole('tab', { name: /Code/ }).click();
+    await toCode(page);
     await page.locator('.file-change', { hasText: 'hello.txt' }).waitFor();
     await shot('06-changes');
   });
@@ -108,8 +121,8 @@ describe('chat with Claude Code', () => {
 
 describe('design tokens', () => {
   it('edits a token and writes it to the stylesheet', async () => {
-    await page.getByRole('tab', { name: /Code/ }).click();
-    await page.getByRole('button', { name: 'Tokens' }).click();
+    await toCode(page);
+    await page.locator('.tabs.sub button', { hasText: 'Variables' }).click();
     const row = page.locator('.tok-row', { hasText: '--radius-md' });
     await row.waitFor();
     const input = row.locator('input.tok-input');
@@ -130,11 +143,11 @@ describe('canvas', () => {
     await page.mouse.down();
     await page.mouse.move(b.x + 420, b.y + 300, { steps: 6 });
     await page.mouse.up();
-    await page.getByRole('button', { name: 'Layers', exact: true }).click();
+    await leftTab(page, 'File');
     await expect.poll(() => page.locator('.side.left').innerText()).toMatch(/Rectangle/);
-    await page.getByRole('tab', { name: /Figma/ }).click();
+    await toFigma(page);
     await shot('08-rectangle');
-    await page.getByRole('tab', { name: /Code/ }).click();
+    await toCode(page);
     await expect.poll(() => page.locator('.side.right').innerText()).toContain('width: 120px');
     await shot('09-rectangle-code');
   });
@@ -146,7 +159,7 @@ describe('canvas', () => {
 
 describe('Figma import', () => {
   it('opens and explains how to connect Figma', async () => {
-    await page.getByRole('button', { name: 'Import from Figma' }).first().click();
+    await fileMenu(page, 'Import from Figma');
     await expect.poll(() => page.locator('.modal').innerText(), { timeout: 15000 }).toMatch(/Figma/);
     await shot('10-figma');
     await page.keyboard.press('Escape');
@@ -156,18 +169,17 @@ describe('Figma import', () => {
 
 describe('versions', () => {
   it('saves a version of the demo', async () => {
-    await page.getByRole('button', { name: /Save version/ }).click();
+    await fileMenu(page, 'Save version');
     await page.getByPlaceholder(/Title, e.g./).fill('Rounder cards');
     await page.locator('.modal').getByRole('button', { name: 'Save version' }).click();
     await page.locator('.toast', { hasText: /Saved “Rounder cards”/ }).waitFor();
   });
 
   it('opens the demo again from Add a project', async () => {
-    await page.locator('.chip').first().click();
-    await page.getByRole('button', { name: 'Open another project…' }).click();
+    await fileMenu(page, 'Open another project…');
     await page.getByRole('button', { name: 'Open the demo project' }).click();
     await page.locator('.modal.picker').waitFor({ state: 'detached' });
-    await page.locator('.chip-text b', { hasText: 'Lumen demo' }).waitFor();
+    await page.locator('.file-name-text', { hasText: 'Lumen demo' }).waitFor();
   });
 });
 
@@ -245,7 +257,7 @@ describe('project independent proposal review', () => {
       });
       p = await openPage(bare.url);
       p.setDefaultTimeout(15_000);
-      await p.locator('.chip-text b', { hasText: /designer-plain-preview/ }).waitFor();
+      await p.locator('.file-name-text', { hasText: /designer-plain-preview/ }).waitFor();
       await p.evaluate(async () => {
         const { host } = (window as unknown as { __designer: { host: import('../../src/web/canvas/host').CanvasHost } }).__designer;
         await host.apply({ kind: 'add-nodes', nodes: [{ type: 'frame', name: 'Badge', fill: '#FF0000', codeLink: { file: 'badge.html' } }] });
@@ -301,7 +313,8 @@ describe('without Claude Code', () => {
         } });
       });
       await p.evaluate((path) => localStorage.setItem('test-project', path), dir);
-      await p.getByRole('button', { name: 'Open a project', exact: true }).click();
+      await fileMenu(p, 'Open project…');
+      await p.getByRole('button', { name: 'Choose folder…' }).click();
       await p.getByRole('textbox', { name: 'Search components' }).fill('badge.html');
       await p.getByRole('heading', { name: 'Primitives' }).waitFor();
       expect(await p.getByRole('region', { name: 'Primitives' }).getByText('components/Primitives/Badge.html', { exact: true }).count()).toBe(0);
@@ -312,7 +325,7 @@ describe('without Claude Code', () => {
       await p.getByRole('button', { name: 'Details for Badge' }).click();
       await p.getByRole('region', { name: 'Primitives' }).getByText('components/Primitives/Badge.html', { exact: true }).waitFor();
       await p.getByRole('button', { name: 'Add empty linked frame' }).click();
-      await p.getByRole('tab', { name: 'Code' }).click();
+      await toCode(p);
       await p.getByText('Design layer linked to source').waitFor();
       await p.evaluate(() => {
         const { store } = (window as unknown as { __designer: { host: { editor: { store: import('../../../editor/src/index.js').Store } } } }).__designer.host.editor;
@@ -326,7 +339,7 @@ describe('without Claude Code', () => {
       expect(await p.getByRole('button', { name: 'Propose code change' }).count()).toBe(0);
       await p.getByRole('button', { name: 'Mark implemented' }).click();
       await p.getByTestId('sync-pending').waitFor({ state: 'detached' });
-      await p.getByRole('button', { name: 'Chat', exact: true }).click();
+      await p.getByRole('button', { name: 'Claude', exact: true }).click();
       await p.getByRole('heading', { name: 'Claude Code is not installed' }).waitFor();
       await p.context().close();
     } finally {
@@ -369,8 +382,8 @@ describe('isolated source previews', () => {
     let p: Page | undefined;
     try {
       p = await openPage(server.url);
-      await p.getByRole('button', { name: 'Start with a blank canvas', exact: true }).waitFor();
-      await p.getByRole('button', { name: 'Open a project', exact: true }).click();
+      await p.locator('.navbar').waitFor();
+      await fileMenu(p, 'Open project…');
       await p.getByText('Enter a folder path', { exact: true }).click();
       await p.getByRole('textbox', { name: 'Project folder path' }).fill(project);
       await p.getByRole('button', { name: 'Open path' }).click();

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Starts the Mac app (or the dev Electron build) headless and checks it comes up:
-// the window loads the UI, first-run onboarding shows, the native bridge and
+// the window loads the UI, the canvas opens first, the native bridge and
 // updater answer, and the bundled demo project is found. Then it quits.
 //
 //   node test/smoke/electron-smoke.mjs                          # dev build (run `npm run build` first)

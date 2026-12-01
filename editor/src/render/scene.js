@@ -3,6 +3,7 @@
 import * as G from '../core/geometry.js';
 import { pathFor, rectPath, cornerRadii, arrowHeadPath } from '../core/paths.js';
 import { textCSS, escapeHTML, hexA } from './text.js';
+import { guideBands } from '../core/figma.js';
 
 const urlCache = new Map();
 export function assetURL(store, id) {
@@ -45,7 +46,21 @@ function paintAttr(store, n, paint, defs, i) {
     defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${n.x}" y="${n.y}" width="${w}" height="${h}">${inner}</pattern>`);
     return `fill="url(#${id})" fill-opacity="${paint.opacity ?? 1}"`;
   }
+  if (paint.type === 'linear' || paint.type === 'radial') {
+    const id = `grad-${n.id}-${i}`;
+    defs.push(gradientDef(id, paint));
+    return `fill="url(#${id})" fill-opacity="${paint.opacity ?? 1}"`;
+  }
   return `fill="${paint.color}" fill-opacity="${paint.opacity ?? 1}"`;
+}
+
+/** SVG gradient for a linear or radial paint. Angle 0 runs left to right, 90 top to bottom. */
+export function gradientDef(id, paint) {
+  const stops = (paint.stops || []).map((s) => `<stop offset="${s.pos}" stop-color="${s.color}" stop-opacity="${s.opacity ?? 1}"/>`).join('');
+  if (paint.type === 'radial') return `<radialGradient id="${id}" cx="0.5" cy="0.5" r="0.5">${stops}</radialGradient>`;
+  const a = ((paint.angle ?? 90) * Math.PI) / 180;
+  const dx = Math.cos(a) / 2, dy = Math.sin(a) / 2;
+  return `<linearGradient id="${id}" x1="${0.5 - dx}" y1="${0.5 - dy}" x2="${0.5 + dx}" y2="${0.5 + dy}">${stops}</linearGradient>`;
 }
 
 function fillsSVG(store, n, d, defs) {
@@ -64,7 +79,12 @@ function strokesSVG(n, d, defs) {
   const dash = n.dashes ? ` stroke-dasharray="${n.dashes}"` : '';
   let out = '';
   for (const s of strokes.slice().reverse()) {
-    const col = `stroke="${s.color}" stroke-opacity="${s.opacity ?? 1}"`;
+    let col = `stroke="${s.color}" stroke-opacity="${s.opacity ?? 1}"`;
+    if (s.type === 'linear' || s.type === 'radial') {
+      const gid = `sgrad-${n.id}-${strokes.indexOf(s)}`;
+      defs.push(gradientDef(gid, s));
+      col = `stroke="url(#${gid})" stroke-opacity="${s.opacity ?? 1}"`;
+    }
     if (align === 'center') {
       out += `<path d="${d}" fill="none" ${col} stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"${dash}/>`;
       if (n.type === 'arrow' || n.strokeCap === 'arrow') out += `<path d="${arrowHeadPath(n)}" fill="none" ${col} stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -113,14 +133,14 @@ export function nodeSVG(store, n, defs, exporting = false) {
   if (!n || !n.visible) return '';
   const m = store.localMatrix(n);
   const tf = m === G.IDENTITY ? '' : ` transform="${G.toSVG(m)}"`;
-  const op = n.opacity < 1 ? ` opacity="${n.opacity}"` : '';
+  const op = (n.opacity < 1 ? ` opacity="${n.opacity}"` : '') + (n.blend && n.blend !== 'normal' && n.blend !== 'pass-through' ? ` style="mix-blend-mode:${n.blend}"` : '');
   const filter = filterFor(n, defs);
   let inner = '';
-  const kids = () => (n.children || []).map((c) => nodeSVG(store, store.get(c), defs, exporting)).join('');
+  const kids = () => childrenSVG(store, n.children || [], defs, exporting);
 
   switch (n.type) {
     case 'group':
-      inner = kids();
+      inner = n.boolean ? booleanSVG(store, n, defs) : kids();
       break;
     case 'frame':
     case 'section': {
@@ -132,6 +152,7 @@ export function nodeSVG(store, n, defs, exporting = false) {
         inner += `<g clip-path="url(#${cid})">${kids()}</g>`;
       } else inner += kids();
       inner += strokesSVG(n, d, defs);
+      if (!exporting && store.showGuides !== false && n.grids && n.grids.length) inner += guidesSVG(n);
       break;
     }
     case 'text': {
@@ -159,6 +180,92 @@ export function nodeSVG(store, n, defs, exporting = false) {
     }
   }
   return `<g data-id="${n.id}"${tf}${op}${filter}>${inner}</g>`;
+}
+
+/** Children in paint order; a mask layer masks every layer above it in the same parent. */
+function childrenSVG(store, ids, defs, exporting) {
+  let out = '';
+  let mask = null;
+  let masked = '';
+  for (const id of ids) {
+    const c = store.get(id);
+    if (!c) continue;
+    if (c.isMask && c.visible) {
+      if (mask) out += `<g mask="url(#${mask})">${masked}</g>`;
+      mask = `mask-${c.id}`;
+      masked = '';
+      defs.push(`<mask id="${mask}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000" style="mask-type:alpha">${silhouette(store, c, null, defs)}</mask>`);
+      continue;
+    }
+    const svg = nodeSVG(store, c, defs, exporting);
+    if (mask) masked += svg;
+    else out += svg;
+  }
+  if (mask) out += `<g mask="url(#${mask})">${masked}</g>`;
+  return out;
+}
+
+/** A layer's shape filled with one colour (or its own fills when colour is null), for masks and booleans. */
+function silhouette(store, n, color, defs) {
+  if (!n || !n.visible) return '';
+  const m = store.localMatrix(n);
+  const tf = m === G.IDENTITY ? '' : ` transform="${G.toSVG(m)}"`;
+  if (n.children && n.type === 'group') {
+    if (n.boolean && color) return `<g${tf}>${booleanMaskContent(store, n, color, defs)}</g>`;
+    return `<g${tf}>${n.children.map((c) => silhouette(store, store.get(c), color, defs)).join('')}</g>`;
+  }
+  const d = n.type === 'text' || n.type === 'image' || n.type === 'code' || n.type === 'group' ? rectPath(n.x, n.y, n.w, n.h) : pathFor(n);
+  if (color) return `<path d="${d}" fill="${color}"${tf}/>`;
+  return `<g${tf}>${fillsSVG(store, n, d, defs) || `<path d="${d}" fill="#000"/>`}</g>`;
+}
+
+function booleanMaskContent(store, n, color, defs) {
+  const kids = n.children.map((c) => store.get(c)).filter((c) => c && c.visible);
+  if (n.boolean === 'subtract') return kids.map((c, i) => silhouette(store, c, i === 0 ? color : '#000', defs)).join('');
+  if (n.boolean === 'exclude') return kids.map((c) => `<g style="mix-blend-mode:difference">${silhouette(store, c, color, defs)}</g>`).join('');
+  return kids.map((c) => silhouette(store, c, color, defs)).join('');
+}
+
+/** Boolean group: its own fills painted through a mask built from the children. */
+function booleanSVG(store, n, defs) {
+  const kids = n.children.map((c) => store.get(c)).filter((c) => c && c.visible);
+  if (!kids.length) return '';
+  const area = `maskUnits="userSpaceOnUse" x="${n.x - 2}" y="${n.y - 2}" width="${n.w + 4}" height="${n.h + 4}"`;
+  const d = rectPath(n.x - 1, n.y - 1, n.w + 2, n.h + 2);
+  let paint = fillsSVG(store, n, d, defs);
+  if (n.boolean === 'intersect') {
+    kids.forEach((c, i) => {
+      const id = `bool-${n.id}-${i}`;
+      defs.push(`<mask id="${id}" ${area}>${silhouette(store, c, '#fff', defs)}</mask>`);
+      paint = `<g mask="url(#${id})">${paint}</g>`;
+    });
+    return paint;
+  }
+  const id = `bool-${n.id}`;
+  const bg = n.boolean === 'exclude' ? `<rect x="${n.x - 2}" y="${n.y - 2}" width="${n.w + 4}" height="${n.h + 4}" fill="#000"/>` : '';
+  defs.push(`<mask id="${id}" ${area} style="isolation:isolate">${bg}${booleanMaskContent(store, n, '#fff', defs)}</mask>`);
+  return `<g mask="url(#${id})">${paint}</g>`;
+}
+
+/** Layout guides (columns, rows, grid) drawn over a frame; never exported. */
+function guidesSVG(n) {
+  let out = '';
+  for (const g of n.grids) {
+    if (g.visible === false) continue;
+    const col = `fill="${g.color || '#FF0000'}" fill-opacity="${g.opacity ?? 0.1}"`;
+    if (g.type === 'grid') {
+      const size = Math.max(1, g.size || 10);
+      let d = '';
+      for (let x = n.x + size; x < n.x + n.w; x += size) d += `M${x} ${n.y}V${n.y + n.h}`;
+      for (let y = n.y + size; y < n.y + n.h; y += size) d += `M${n.x} ${y}H${n.x + n.w}`;
+      out += `<path d="${d}" stroke="${g.color || '#FF0000'}" stroke-opacity="${Math.min(1, (g.opacity ?? 0.1) * 2)}" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/>`;
+    } else if (g.type === 'columns') {
+      for (const b of guideBands(g, n.w)) out += `<rect x="${n.x + b.start}" y="${n.y}" width="${Math.max(0, b.size)}" height="${n.h}" ${col}/>`;
+    } else {
+      for (const b of guideBands(g, n.h)) out += `<rect x="${n.x}" y="${n.y + b.start}" width="${n.w}" height="${Math.max(0, b.size)}" ${col}/>`;
+    }
+  }
+  return `<g class="dz-guides" pointer-events="none">${out}</g>`;
 }
 
 /** Standalone SVG for export (selection or whole page). */

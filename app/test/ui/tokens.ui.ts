@@ -44,7 +44,7 @@ describe('smoke (browser): one source of truth for tokens', () => {
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('pageerror', (e: Error) => errors.push(e.message));
     await page.goto(server.url);
-    await page.getByRole('tab', { name: /Code/ }).waitFor();
+    await page.getByRole('switch', { name: 'Dev Mode' }).waitFor();
   });
   afterAll(async () => {
     await browser?.close();
@@ -53,8 +53,8 @@ describe('smoke (browser): one source of truth for tokens', () => {
   });
 
   it('shows code tokens, CSS and Tailwind, in the Tokens tab', async () => {
-    await page.getByRole('tab', { name: /^Code/ }).click();
-    await page.locator('.tabs.sub').getByRole('button', { name: /^Tokens/ }).click();
+    await page.getByRole('switch', { name: 'Dev Mode' }).click();
+    await page.locator('.tabs.sub').getByRole('button', { name: /^Variables/ }).click();
     await page.getByText('No Figma variables yet.').waitFor();
     expect(await page.locator('.tok-row[data-key^="colors.brand.500"]').count()).toBe(1);
     expect(await page.locator('.tok-row .tok-code', { hasText: '--color-primary' }).count()).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe('smoke (browser): one source of truth for tokens', () => {
   it('pulls from Figma and warns about drift', async () => {
     await page.getByRole('button', { name: 'Pull from Figma' }).click();
     await page.getByRole('alert').filter({ hasText: '1 token differs between Figma and code' }).waitFor();
-    await expect.poll(() => page.locator('.side-switch .badge').filter({ hasText: '1!' }).count()).toBe(1);
+    await expect.poll(() => page.locator('.side.right .tabs.sub .badge').filter({ hasText: /^1$/ }).count()).toBe(1);
     const row = page.locator('.tok-row[data-key="Radius/Card"]');
     expect(await row.locator('.tok-status').innerText()).toMatch(/differs/i);
     expect(await row.getByRole('textbox').inputValue()).toBe('8px');
@@ -78,7 +78,7 @@ describe('smoke (browser): one source of truth for tokens', () => {
   it('shows the tokens of the selected layer in the properties panel', async () => {
     const out = (await mcp('add_to_canvas', { nodes: [{ type: 'rect', name: 'Card', x: 40, y: 40, w: 200, h: 120, fill: '#2563EB', radius: 8 }] })) as { result: { isError?: boolean } };
     expect(out.result.isError).toBeFalsy();
-    await page.getByRole('tab', { name: 'Figma', exact: true }).click();
+    await page.getByRole('switch', { name: 'Dev Mode' }).click();
     const tokens = page.locator('.layer-tokens');
     await tokens.waitFor();
     expect(await tokens.locator('[data-prop="Fill"]').innerText()).toContain('Color/Primary');
@@ -92,12 +92,12 @@ describe('smoke (browser): one source of truth for tokens', () => {
     await page.locator('.tok-row[data-key="Radius/Card"]').getByRole('button', { name: 'Use Figma value' }).click();
     await expect.poll(() => page.getByRole('alert').filter({ hasText: 'differ' }).count()).toBe(0);
     expect(readFileSync(join(repo, 'src', 'styles', 'tokens.css'), 'utf8')).toContain('--radius-card: 12px;');
-    expect(await page.locator('.side-switch .badge').filter({ hasText: '!' }).count()).toBe(0);
+    await expect.poll(() => page.locator('.side.right .tabs.sub .badge:not(.dark)').count()).toBe(0);
     await shot('4-in-sync');
   });
 
   it('edits a code token in place', async () => {
-    await page.locator('.tabs.sub').getByRole('button', { name: /^Tokens/ }).click();
+    await page.locator('.tabs.sub').getByRole('button', { name: /^Variables/ }).click();
     const input = page.getByRole('textbox', { name: '--space-4 value' });
     await input.fill('20px');
     await input.press('Enter');

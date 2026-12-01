@@ -38,7 +38,7 @@ it('automatically publishes from one Designer window and joins and updates from 
     page.setDefaultTimeout(7500);
     await page.goto(server.url);
     await page.getByText(path === alice ? 'alice' : 'bob', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Versions', exact: true }).click();
+    await page.getByRole('button', { name: 'Version history', exact: true }).click();
     return page;
   }
   async function edit(page: Page, name: string) {
@@ -72,16 +72,16 @@ it('automatically publishes from one Designer window and joins and updates from 
     await teammate.locator('[data-testid="variation"].on', { hasText: 'New navigation' }).waitFor();
     await teammate.getByText('Shared workspace', { exact: true }).click();
     await teammate.getByText('Product design · Tracked in Git').waitFor();
-    await teammate.getByRole('button', { name: 'Layers', exact: true }).click();
+    await teammate.getByRole('button', { name: 'File', exact: true }).click();
     await teammate.getByRole('tree').getByText('First review', { exact: true }).waitFor();
 
     await edit(sender, 'Second review');
     await sender.getByRole('button', { name: 'Sync design now' }).click();
     await expect.poll(published, { timeout: 8000 }).toContain('Second review');
-    await teammate.getByRole('button', { name: 'Versions', exact: true }).click();
+    await teammate.getByRole('button', { name: 'Version history', exact: true }).click();
     await teammate.getByRole('button', { name: 'Sync design now' }).click();
     await teammate.getByText('Received the team’s changes', { exact: false }).waitFor();
-    await teammate.getByRole('button', { name: 'Layers', exact: true }).click();
+    await teammate.getByRole('button', { name: 'File', exact: true }).click();
     await teammate.getByRole('tree').getByText('Second review', { exact: true }).waitFor();
   } finally {
     await browser.close();
