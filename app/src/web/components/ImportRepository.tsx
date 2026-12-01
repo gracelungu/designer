@@ -1,0 +1,227 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentEntry, ProjectInfo, RecentProject } from '../../shared/protocol';
+import { api } from '../api';
+import { ProjectScan } from './ComponentsPanel';
+import { ProjectPicker } from './ProjectPicker';
+
+type Step = 'projects' | 'folder' | 'relay' | 'place';
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: 'folder', label: 'Choose folder' },
+  { id: 'relay', label: 'Claude sets up the relay' },
+  { id: 'place', label: 'Components on the canvas' },
+];
+
+function ago(t: number) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Projects and "Import repository" in one place. Importing is three steps: pick the repo's folder; the local
+ * Claude Code reads it and saves a component relay in the repo (.designer/components.json) that says how each
+ * component mounts; then every component goes onto a Components page, live, with its props editable.
+ */
+export function ImportRepository({ home, project, start, demo, onOpen, onPlace, onClose }: {
+  home: string;
+  project: ProjectInfo | null;
+  start: 'projects' | 'folder';
+  /** Opens Designer's demo project instead. */
+  demo?: () => Promise<void>;
+  onOpen: (path: string, rescan: boolean) => Promise<ProjectInfo>;
+  onPlace: (components: ComponentEntry[]) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [step, setStep] = useState<Step>(start);
+  const [recent, setRecent] = useState<RecentProject[]>();
+  const [target, setTarget] = useState<string>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const advanced = useRef(false);
+
+  useEffect(() => {
+    void api<RecentProject[]>('/api/projects/recent').then(setRecent, () => setRecent([]));
+  }, []);
+
+  const opened = project && target && project.path === target ? project : undefined;
+  const catalog = opened?.catalog;
+
+  // Claude finished (or the repo already had a relay): go on to placing the components.
+  useEffect(() => {
+    if (step !== 'relay' || !opened || advanced.current) return;
+    if (catalog?.state === 'ready' || catalog?.state === 'local') {
+      advanced.current = true;
+      setStep('place');
+    }
+  }, [step, opened, catalog]);
+
+  const open = async (path: string, rescan = false) => {
+    setError('');
+    setBusy(true);
+    try {
+      advanced.current = false;
+      const info = await onOpen(path, rescan);
+      setTarget(info.path);
+      setStep('relay');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const groups = useMemo(() => {
+    const map = new Map<string, ComponentEntry[]>();
+    for (const c of opened?.components ?? []) {
+      const g = c.group || 'Components';
+      if (!map.has(g)) map.set(g, []);
+      map.get(g)!.push(c);
+    }
+    return [...map].sort(([a], [b]) => a.localeCompare(b));
+  }, [opened?.components]);
+  const chosen = groups.filter(([g]) => !skipped.has(g)).flatMap(([, list]) => list);
+
+  const place = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await onPlace(chosen);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stepIndex = STEPS.findIndex((s) => s.id === step);
+
+  return (
+    <div className="modal-back" onClick={busy ? undefined : onClose}>
+      <div className="modal import-repo" role="dialog" aria-label={step === 'projects' ? 'Projects' : 'Import repository'} onClick={(e) => e.stopPropagation()} data-canvas-keys="off">
+        {step === 'projects' ? (
+          <>
+            <div className="import-head">
+              <h3>Projects</h3>
+              <button className="btn primary" onClick={() => setStep('folder')}>Import repository</button>
+            </div>
+            <p>Import a repository to see its components on the canvas, edit their props, and send changes back as a branch and pull request.</p>
+            {!recent && <div className="hint">Loading projects…</div>}
+            {demo && <div className="actions" style={{ justifyContent: 'flex-start', marginTop: 0 }}><button className="btn small" disabled={busy} onClick={() => void (async () => { setBusy(true); try { await demo(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } })()}>Open the demo project</button></div>}
+            {recent && !recent.length && (
+              <button className="import-empty" onClick={() => setStep('folder')}>
+                <strong>No projects yet</strong>
+                <span>Choose a repository folder on this computer to get started.</span>
+              </button>
+            )}
+            {!!recent?.length && (
+              <ul className="recent-projects" aria-label="Recent projects">
+                {recent.map((r) => (
+                  <li key={r.path}>
+                    <button disabled={busy} onClick={() => void open(r.path)} aria-current={project?.path === r.path ? 'true' : undefined}>
+                      <span className="recent-icon" aria-hidden="true">{r.name.slice(0, 1).toUpperCase()}</span>
+                      <span className="recent-text">
+                        <strong>{r.name}</strong>
+                        <span className="mono faint">{r.path}</span>
+                      </span>
+                      <span className="recent-meta">
+                        {r.relay ? <span className="relay-pill">Relay ready</span> : <span className="faint">Needs setup</span>}
+                        <span className="faint">{ago(r.openedAt)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <>
+            <h3>Import repository</h3>
+            <ol className="import-steps" aria-label="Import steps">
+              {STEPS.map((s, i) => (
+                <li key={s.id} className={i < stepIndex ? 'done' : i === stepIndex ? 'on' : ''} aria-current={i === stepIndex ? 'step' : undefined}>
+                  <span className="import-step-num">{i < stepIndex ? '✓' : i + 1}</span>
+                  {s.label}
+                </li>
+              ))}
+            </ol>
+
+            {step === 'folder' && (
+              <>
+                <ProjectPicker embedded home={home} current={project?.path} title="" body="Pick the repository’s folder. Designer never changes your files without showing you first." action="Import this folder" onOpen={(path) => open(path)} />
+                <div className="actions">
+                  <button className="btn" onClick={() => (start === 'projects' ? setStep('projects') : onClose())}>{start === 'projects' ? 'Back' : 'Cancel'}</button>
+                </div>
+              </>
+            )}
+
+            {step === 'relay' && (
+              <>
+                <p>
+                  {catalog?.relay && catalog.state === 'ready'
+                    ? <>This repo already has a component relay, so its components can open right away.</>
+                    : <>Your local Claude Code is reading <strong>{opened?.name ?? 'the repository'}</strong> to find its components and work out how each one mounts. It saves this as a relay in <code>.designer/components.json</code>, so the next open is instant and teammates get it when they pull. It only reads files.</>}
+                </p>
+                {catalog ? <ProjectScan status={catalog} count={opened?.components.length ?? 0} onAgentSetup={onClose} /> : <div className="hint">Opening the folder…</div>}
+                {catalog?.state === 'failed' && <p className="error-box">Claude could not finish the relay. You can try again, or go on with the {opened?.components.length ?? 0} components Designer found by itself.</p>}
+                <div className="actions">
+                  {catalog?.state === 'failed' && <button className="btn" disabled={busy} onClick={() => target && void open(target, true)}>Try again</button>}
+                  {(catalog?.state === 'failed' || catalog?.state === 'local') && <button className="btn primary" onClick={() => setStep('place')}>Continue</button>}
+                  {catalog?.state === 'scanning' && <button className="btn" onClick={onClose}>Finish in the background</button>}
+                </div>
+              </>
+            )}
+
+            {step === 'place' && opened && (
+              <>
+                <p>
+                  Found <strong>{opened.components.length} component{opened.components.length === 1 ? '' : 's'}</strong> in {opened.name}.
+                  They go on a <strong>Components</strong> page, rendered from the real code. Select one to edit its props in the right panel, add variants, and send changes back to the repo from <strong>Branches</strong>.
+                </p>
+                {catalog?.state === 'local' && catalog.detail && <p className="hint" style={{ padding: 0 }}>Claude Code is not connected, so these are the components Designer found by itself. {catalog.detail}</p>}
+                {catalog?.relay && (
+                  <div className="relay-note">
+                    <span className="relay-pill">Relay ready</span>
+                    <span className="faint">{catalog.updatedAt ? `Prepared ${ago(catalog.updatedAt)}` : 'Saved in the repo'}</span>
+                    <button className="btn small ghost" disabled={busy} onClick={() => target && void open(target, true)}>Rescan with Claude</button>
+                  </div>
+                )}
+                {groups.length > 0 ? (
+                  <ul className="place-groups" aria-label="Component groups">
+                    {groups.map(([group, list]) => (
+                      <li key={group}>
+                        <label>
+                          <input type="checkbox" checked={!skipped.has(group)} onChange={(e) => {
+                            const next = new Set(skipped);
+                            if (e.target.checked) next.delete(group);
+                            else next.add(group);
+                            setSkipped(next);
+                          }} />
+                          <strong>{group}</strong>
+                          <span className="faint">{list.map((c) => c.name).slice(0, 4).join(', ')}{list.length > 4 ? ` +${list.length - 4}` : ''}</span>
+                          <span className="place-count">{list.length}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <div className="hint">No reusable components were found. Ask Claude in the chat to point Designer at the right folder.</div>}
+                <div className="actions">
+                  <button className="btn" disabled={busy} onClick={onClose}>Pick them myself later</button>
+                  <button className="btn primary" disabled={busy || !chosen.length} onClick={() => void place()}>
+                    {busy ? 'Placing…' : `Put ${chosen.length} on the canvas`}
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+        {error && <p className="error-box" role="alert" style={{ marginTop: 10 }}>{error}</p>}
+      </div>
+    </div>
+  );
+}
