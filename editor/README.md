@@ -7,7 +7,7 @@ Run it with any static server from this folder, for example `npx http-server edi
 ## What works
 
 - **Tools (the dock at the bottom):** Move (V), Hand (H or hold Space), Scale (K), Frame (F) with device presets, Section (Shift+S), Rectangle (R), Line (L), Arrow (Shift+L), Ellipse (O), Polygon, Star, Place image (Shift+Cmd+K, or drop or paste images), Pen (P), Pencil (Shift+P), Text (T), Comment (C).
-- **Selection:** click, Shift+click, marquee, Cmd+click for the deepest layer, double-click to go into groups, Enter and Shift+Enter for children and parent, Tab between siblings. Children of top-level frames are picked directly, like Figma.
+- **Selection:** click, Shift+click, marquee, Cmd+click for the deepest layer, double-click to go into groups, Enter and Shift+Enter for children and parent, Tab between siblings. Children of top-level frames are picked directly.
 - **Transform:** move with smart guides and snapping to edges and centres, whole-pixel positions, Shift to lock an axis, Alt-drag to duplicate; resize from corners and edges (Shift keeps proportions, Alt from the centre), rotate just outside a corner (Shift for 15°), line endpoints, flips, nudging with arrows.
 - **Structure:** group and ungroup, frame selection, drag into and out of frames, drawing a frame around layers adopts them, constraints when a frame resizes, layer ordering, hide and lock.
 - **Auto layout:** Shift+A, direction, gap or auto spacing, padding, 3×3 alignment, hug, fill and fixed sizing, reordering by dragging inside the frame.
