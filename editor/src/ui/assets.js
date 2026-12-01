@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 import { ICONS } from './icons.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 import { exportSVG } from '../render/scene.js';
 
 export class AssetsPanel {

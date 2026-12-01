@@ -18,7 +18,7 @@ Today a designer has to choose between a tool that understands design and a tool
 | --- | --- | --- | --- |
 | Sees Figma variables, components, frames | Yes | Only through the Figma MCP server, as text | Yes, pulled and shown in panels |
 | Sees the team's real repo and components | No | Yes | Yes |
-| Visual, direct-manipulation canvas | Yes | No, terminal or IDE | Yes, Figma-style |
+| Visual, direct-manipulation canvas | Yes | No, terminal or IDE | Yes |
 | AI cost model | Figma AI credits, capped | The user's own Claude plan or API key | The user's own Claude Code |
 | Output ships | Prototype, rebuilt by devs | Code in the repo | Code in the repo, via a pull request |
 | Sees teammates' changes | No | `git pull` in a terminal | One **Get latest** button |
@@ -29,16 +29,16 @@ Today a designer has to choose between a tool that understands design and a tool
 
 ## Product principles
 
-1. **Feels like Figma, is not Figma.** Copy the interaction grammar designers already have in their hands: layers on the left, canvas in the middle, properties on the right, the same keyboard shortcuts (V, F, R, T, K, Shift+A for auto layout, Cmd+D, Cmd+G, Cmd+/ for quick actions), frames, zoom to fit, smart guides, red spacing measurements on Alt-hover. Use our own name, icons, colours and logo; no Figma brand assets. The app's primary colour is black (#111111) on light greys.
+1. **Familiar to designers, a copy of no one.** Copy the interaction grammar designers already have in their hands: layers on the left, canvas in the middle, properties on the right, the same keyboard shortcuts (V, F, R, T, K, Shift+A for auto layout, Cmd+D, Cmd+G, Cmd+/ for quick actions), frames, zoom to fit, smart guides, red spacing measurements on Alt-hover. Use our own name, icons, colours and logo; no Figma brand assets. The app's primary colour is black (#111111) on light greys.
 2. **Real components on the canvas.** Every box a designer touches maps to a component instance or element in the code. No parallel vector document that drifts from the product.
 3. **Tokens, never raw values.** The properties panel offers the repo's tokens (Figma variables after sync) first. Picking a raw hex or px is possible but flagged, the way Figma flags detached styles.
 4. **AI is a tool in the toolbar, not a chat app.** Prompting happens on a selection ("make this card denser", "add an empty state") and the result lands on the canvas as a proposal the designer accepts or discards.
-5. **Git is invisible but honest.** Four plain actions, a version history that reads like Figma's, and a clear badge when something needs a developer.
+5. **Git is invisible but honest.** Four plain actions, a version history that reads like a design tool's, and a clear badge when something needs a developer.
 6. **Local-first.** Repo, dev server and Claude Code all run on the designer's machine. Nothing leaves it except calls to Figma, to Claude, and the git remote.
 
 ## Designer experience
 
-The workspace mirrors Figma's layout so nothing needs to be learned twice.
+The workspace follows the layout designers already know from design tools (layers left, canvas centre, properties right), in Designer's own look. See [Independent design](independent-design.md).
 
 | Area | What it holds | Figma equivalent |
 | --- | --- | --- |
@@ -264,7 +264,7 @@ The MVP proves one thing: **a designer can open a real React repo, see and edit 
 - macOS only; React with Vite or Next.js; Tailwind or CSS modules.
 - Open folder or clone; auto start dev server; routes as pages.
 - Canvas with frames, device presets, zoom, selection, Layers, Design panel (layout, spacing, size, fill, type, component props).
-- Figma-style shortcuts for the tools above.
+- Standard design-tool shortcuts for the tools above.
 - Fast-path codemods for spacing, colour, radius, type and props; Ask AI on a selection for everything else.
 - Figma: connect through the desktop MCP server (sign-in and token as fallbacks), import variables to tokens (one way), import pages as design frames (view, move, restyle), Convert to code, and build a missing component from its Figma component set (variants, story, Code Connect link).
 - Git: Save version, Share for review (GitHub PR with screenshots), Get latest, version history.

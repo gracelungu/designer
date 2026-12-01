@@ -29,8 +29,8 @@ async function openPage(url: string, init?: () => void) {
 }
 
 
-const toCode = async (p: Page) => { if (!(await p.locator('.side.right.dev').count())) await p.getByRole('switch', { name: 'Dev Mode' }).click(); await p.locator('.side.right.dev').waitFor(); };
-const toFigma = async (p: Page) => { if (await p.locator('.side.right.dev').count()) await p.getByRole('switch', { name: 'Dev Mode' }).click(); await p.locator('.side.right:not(.dev)').waitFor(); };
+const toCode = async (p: Page) => { if (!(await p.locator('.side.right.dev').count())) await p.getByRole('switch', { name: 'Code', exact: true }).click(); await p.locator('.side.right.dev').waitFor(); };
+const toDesign = async (p: Page) => { if (await p.locator('.side.right.dev').count()) await p.getByRole('switch', { name: 'Code', exact: true }).click(); await p.locator('.side.right:not(.dev)').waitFor(); };
 const fileMenu = async (p: Page, label: string | RegExp) => { await p.locator('.file-name').first().click(); await p.locator('.dz-menu-item', { hasText: label }).first().click(); };
 const leftTab = (p: Page, name: string) => p.locator('.navbar').getByRole('button', { name, exact: true }).click();
 
@@ -144,9 +144,9 @@ describe('canvas', () => {
     await page.mouse.down();
     await page.mouse.move(b.x + 420, b.y + 300, { steps: 6 });
     await page.mouse.up();
-    await leftTab(page, 'File');
+    await leftTab(page, 'Layers');
     await expect.poll(() => page.locator('.side.left').innerText()).toMatch(/Rectangle/);
-    await toFigma(page);
+    await toDesign(page);
     await shot('08-rectangle');
     await toCode(page);
     await expect.poll(() => page.locator('.side.right').innerText()).toContain('width: 120px');

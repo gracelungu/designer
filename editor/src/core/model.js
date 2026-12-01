@@ -39,7 +39,7 @@ export const DEFAULT_TEXT = {
   underline: false,
   strike: false,
   lineHeight: null, // null = auto (1.2)
-  letterSpacing: 0, // percent of font size, like Figma
+  letterSpacing: 0, // percent of font size
   align: 'left',
   valign: 'top',
   autoResize: 'width', // 'width' | 'height' | 'fixed'

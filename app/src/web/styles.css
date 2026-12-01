@@ -577,8 +577,8 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .scan-steps li[aria-current] .scan-step-mark { color: var(--accent); }
 .scan-activity { color: var(--faint); margin-top: 2px; overflow-wrap: anywhere; }
 
-/* ---------- Figma UI3 shell: navigation bar, left sidebar, canvas, right sidebar ---------- */
-.app.ui3 .body { height: 100%; }
+/* ---------- App shell: navigation bar, left sidebar, canvas, right sidebar ---------- */
+.app.shell .body { height: 100%; }
 .navbar { width: 56px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--bg); border-right: 1px solid var(--line); -webkit-app-region: drag; }
 .navbar > * { -webkit-app-region: no-drag; }
 .app.mac .navbar { padding-top: 40px; }
@@ -590,8 +590,8 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .nav-badge { position: absolute; top: 1px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--primary, #111); color: var(--on-primary, #fff); font-size: 9px; font-weight: 600; display: grid; place-items: center; }
 .navbar .update-pill, .navbar .pill { transform: scale(.85); }
 
-.app.ui3 .side.left { width: 241px; }
-.app.ui3 .side.right { width: 241px; }
+.app.shell .side.left { width: 264px; }
+.app.shell .side.right { width: 264px; }
 .file-head { height: 48px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 10px; }
 .file-name { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; font-weight: 600; font-size: 13px; color: var(--text); flex: 1; justify-content: flex-start; }
 .file-name:hover { background: var(--bg-2); }
@@ -621,7 +621,7 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .side.right.dev .right-head { background: #F4FBF7; }
 .props-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .props-slot > .props-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.app.ui3 .props-host .dz-tabs { display: flex; border-top: 1px solid var(--line); }
+.app.shell .props-host .dz-tabs { display: flex; border-top: 1px solid var(--line); }
 .props-extra:empty { display: none; }
 .props-extra { flex: none; max-height: 40%; overflow: auto; border-top: 1px solid var(--line); }
 
@@ -631,7 +631,7 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .app.ui-hidden .side, .app.ui-hidden .navbar, .app.ui-hidden .dz-toolbar, .app.ui-hidden .mini-head { display: none !important; }
 .nav-btn:focus:not(:focus-visible), .nav-logo:focus:not(:focus-visible) { outline: none; }
 
-/* Figma's left rail: icon over a small label */
+/* Left rail: icon over a small label */
 .nav-btn { width: 48px; height: auto; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 0; }
 .nav-btn .nav-ico { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; }
 .nav-btn.on { background: transparent; }

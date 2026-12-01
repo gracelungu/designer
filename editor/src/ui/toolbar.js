@@ -1,22 +1,22 @@
-// Bottom toolbar, laid out like Figma's: Move, Region, Shape, Creation, Type and Code tool groups
-// (each with a dropdown), Comment, Actions, then the mode switcher (Draw, Design, Dev Mode).
-// In Draw mode the creation tools become a row of illustration tools (Pen, Brush, Pencil) and a
-// small bar of shape actions floats above the selection's toolbar.
+// The floating tool dock at the bottom of the canvas: the mode switch (Design, Draw, Code) first,
+// then the tool groups (Select, Frame, Shape, Pen, Text, Code), each with a dropdown, then Comment
+// and Commands. In Draw mode the pen tools sit in their own row (Pen, Brush, Pencil) and a small bar
+// of shape actions floats above the selection.
 
 import { h, showMenu, keyLabel } from './dom.js';
 import { ICONS } from './icons.js';
 import { TOOL_INFO } from '../editor.js';
 import { showActions, closeActions, isActionsOpen } from './actions-panel.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 import * as C from '../core/commands.js';
 
 const GROUPS = {
-  move: { label: 'Move tools', tools: ['move', 'hand', 'scale'] },
-  frame: { label: 'Region tools', tools: ['frame', 'section', 'slice'] },
-  shape: { label: 'Shape tools', tools: ['rect', 'line', 'arrow', 'ellipse', 'polygon', 'star', 'image'] },
-  draw: { label: 'Creation tools', tools: ['pen', 'pencil'] },
-  type: { label: 'Type tools', tools: ['text', 'textpath'] },
-  code: { label: 'Code tools', tools: ['code', 'spec'] },
+  move: { label: 'Select and navigate', tools: ['move', 'hand', 'scale'] },
+  frame: { label: 'Frames and areas', tools: ['frame', 'section', 'slice'] },
+  shape: { label: 'Shapes and media', tools: ['rect', 'line', 'arrow', 'ellipse', 'polygon', 'star', 'image'] },
+  draw: { label: 'Pen and pencil', tools: ['pen', 'pencil'] },
+  type: { label: 'Text', tools: ['text', 'textpath'] },
+  code: { label: 'Code', tools: ['code', 'spec'] },
 };
 const DESIGN = ['move', 'frame', 'shape', 'draw', 'type', 'code'];
 const DRAW = ['move', '|illustration', 'frame', 'shape', 'type', 'code'];
@@ -24,12 +24,8 @@ const DRAW = ['move', '|illustration', 'frame', 'shape', 'type', 'code'];
 const ICON = (id) => ({ image: ICONS.imageVideo, code: ICONS.braces, spec: ICONS.spec, textpath: ICONS.textpath, slice: ICONS.slice, brush: ICONS.brush }[id] || ICONS[id]);
 const LABEL = (id) => (id === 'image' ? 'Image/video…' : TOOL_INFO[id].label);
 
-// Illustration tools for Draw mode: drawn as objects, like Figma's, not as line icons.
-const ART = {
-  pen: `<svg viewBox="0 0 28 48" width="28" height="48" aria-hidden="true"><defs><linearGradient id="dzg-pen" x1="0" x2="1"><stop offset="0" stop-color="#6B6B6B"/><stop offset=".5" stop-color="#3A3A3A"/><stop offset="1" stop-color="#1F1F1F"/></linearGradient></defs><path d="M14 2l5 12H9z" fill="#B9B9B9"/><path d="M14 2v9" stroke="#444" stroke-width="1"/><circle cx="14" cy="11" r="1.4" fill="#444"/><path d="M8 14h12l1 6H7z" fill="#D9D9D9"/><rect x="6.5" y="20" width="15" height="30" rx="2" fill="url(#dzg-pen)"/></svg>`,
-  brush: `<svg viewBox="0 0 28 48" width="28" height="48" aria-hidden="true"><defs><linearGradient id="dzg-br" x1="0" x2="1"><stop offset="0" stop-color="#E9E9E9"/><stop offset=".55" stop-color="#BDBDBD"/><stop offset="1" stop-color="#8E8E8E"/></linearGradient></defs><path d="M9 4c1-2 9-2 10 0l1 12H8z" fill="#5A5A5A"/><path d="M11 3v12M14 2.5v12.5M17 3v12" stroke="#777" stroke-width=".8"/><rect x="7.5" y="15" width="13" height="7" rx="1" fill="#CFCFCF"/><rect x="7" y="22" width="14" height="28" rx="2" fill="url(#dzg-br)"/></svg>`,
-  pencil: `<svg viewBox="0 0 28 48" width="28" height="48" aria-hidden="true"><defs><linearGradient id="dzg-pc" x1="0" x2="1"><stop offset="0" stop-color="#F4F4F4"/><stop offset=".5" stop-color="#D6D6D6"/><stop offset="1" stop-color="#A9A9A9"/></linearGradient></defs><path d="M14 2l6 16H8z" fill="#E8D3B5"/><path d="M14 2l2.2 6h-4.4z" fill="#2E2E2E"/><path d="M8 18h12v32H8z" fill="url(#dzg-pc)"/><path d="M12 18v32M16 18v32" stroke="#BDBDBD" stroke-width=".6"/></svg>`,
-};
+// Draw mode's pen tools, shown as plain labelled buttons in their own row.
+const ART = { pen: ICONS.pen, brush: ICONS.brush, pencil: ICONS.pencil };
 
 export class Toolbar {
   constructor(editor, el, { onAskAI, onDevMode, devMode } = {}) {
@@ -75,7 +71,7 @@ export class Toolbar {
       if (key === '|illustration') {
         const wrap = h('div', { class: 'dz-tb-art' });
         for (const id of ['pen', 'brush', 'pencil']) {
-          const b = h('button', { class: 'dz-tb-art-btn', 'data-tool': id, 'aria-label': TOOL_INFO[id].label, title: TOOL_INFO[id].label + (TOOL_INFO[id].key ? ` (${keyLabel(TOOL_INFO[id].key)})` : ''), html: ART[id] });
+          const b = h('button', { class: 'dz-tb-btn dz-tb-art-btn', 'data-tool': id, 'aria-label': TOOL_INFO[id].label, title: TOOL_INFO[id].label + (TOOL_INFO[id].key ? ` (${keyLabel(TOOL_INFO[id].key)})` : ''), html: ART[id] });
           b.addEventListener('click', () => this.pick(id));
           this.art.push({ id, b });
           wrap.append(b);
@@ -108,12 +104,11 @@ export class Toolbar {
     const comment = h('button', { class: 'dz-tb-btn', 'data-group': 'comment', 'aria-label': 'Comment', title: `Comment (${keyLabel('C')})`, html: ICONS.comment });
     comment.addEventListener('click', () => this.pick('comment'));
     this.comment = comment;
-    this.actionsBtn = h('button', { class: 'dz-tb-btn dz-tb-actions', 'aria-label': 'Actions', title: `Actions (${keyLabel('Mod K')})`, html: ICONS.actions });
+    this.actionsBtn = h('button', { class: 'dz-tb-btn dz-tb-actions', 'aria-label': 'Commands', title: `Commands (${keyLabel('Mod K')})`, html: ICONS.actions });
     this.actionsBtn.addEventListener('click', () => this.openActions());
     tools.append(comment, this.actionsBtn);
-    this.el.append(tools);
 
-    // mode switcher
+    // mode switch at the start of the dock
     const modes = h('div', { class: 'dz-tb-modes', role: 'radiogroup', 'aria-label': 'Mode' });
     const mode = (id, label, icon, onClick, extra = '') => {
       const b = h('button', { class: `dz-tb-mode ${extra}`, role: 'radio', 'data-mode': id, 'aria-label': label, title: label, html: icon });
@@ -122,15 +117,15 @@ export class Toolbar {
       return b;
     };
     this.modeBtns = {
-      draw: mode('draw', 'Draw', ICONS.drawMode, () => { if (this.devMode()) this.onDevMode(); ed.setMode('draw'); }),
       design: mode('design', 'Design', ICONS.designMode, () => { if (this.devMode()) this.onDevMode(); ed.setMode('design'); }),
-      dev: mode('dev', 'Dev Mode', ICONS.devModeCode, () => this.onDevMode(), 'dz-tb-dev'),
+      draw: mode('draw', 'Draw', ICONS.drawMode, () => { if (this.devMode()) this.onDevMode(); ed.setMode('draw'); }),
+      dev: mode('dev', 'Code', ICONS.codeMode, () => this.onDevMode(), 'dz-tb-dev'),
     };
-    // keep the old switch role/name so hosts and tests can toggle Dev Mode directly
+    // the Code view is a switch so hosts and tests can toggle it directly
     this.dev = this.modeBtns.dev;
     this.dev.setAttribute('role', 'switch');
-    this.dev.title = `Dev Mode (${keyLabel('Shift D')})`;
-    this.el.append(h('span', { class: 'dz-tb-divider' }), modes);
+    this.dev.title = `Code view (${keyLabel('Shift D')})`;
+    this.el.append(modes, h('span', { class: 'dz-tb-divider' }), tools);
     if (!this.ctx.isConnected) this.el.after(this.ctx);
     this.update();
     this.updateContext();

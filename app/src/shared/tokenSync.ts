@@ -167,7 +167,7 @@ export function figmaColorToRgba(c: FigmaRGBA): [number, number, number, number]
 
 const isRGBA = (v: unknown): v is FigmaRGBA => !!v && typeof v === 'object' && 'r' in v && 'g' in v && 'b' in v;
 
-/** Turns a token value into something comparable. Bare numbers are pixels, like Figma's. */
+/** Turns a token value into something comparable. Bare numbers are pixels. */
 export function normalizeValue(value: string | number | boolean | FigmaRGBA, remPx = 16): NormValue {
   if (isRGBA(value)) return { type: 'color', rgba: figmaColorToRgba(value) };
   if (typeof value === 'number') return { type: 'length', px: value };

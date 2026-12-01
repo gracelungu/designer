@@ -10,7 +10,7 @@ import { setBox } from '../core/transform.js';
 import { defaultLayout } from '../core/layout.js';
 import { exportSVG } from '../render/scene.js';
 import { cssFor } from './inspect.js';
-import { figmaSections } from './properties-figma.js';
+import { extraSections } from './properties-sections.js';
 
 const fmt = (v, p = 2) => {
   if (typeof v !== 'number' || !isFinite(v)) return '';
@@ -283,7 +283,7 @@ export class PropertiesPanel {
         set: (c) => { page.background = c; },
       })),
       this.section('Get started', null, h('div', { class: 'dz-hint' },
-        h('p', {}, 'Pick a tool in the bottom toolbar, or press its key: F frame, R rectangle, O ellipse, L line, P pen, T text, C comment.'),
+        h('p', {}, 'Pick a tool in the dock at the bottom, or press its key: F frame, R rectangle, O ellipse, L line, P pen, T text, C comment.'),
         h('p', {}, 'Drag files onto the canvas to add images. Hold Space and drag to pan, Ctrl or ⌘ and scroll to zoom.'),
         h('button', { class: 'dz-btn', onclick: () => this.editor.showShortcuts && this.editor.showShortcuts() }, 'All keyboard shortcuts'))),
     ];
@@ -723,7 +723,7 @@ export class PropertiesPanel {
   }
 }
 
-Object.assign(PropertiesPanel.prototype, figmaSections);
+Object.assign(PropertiesPanel.prototype, extraSections);
 
 /** Adds a device frame next to existing content, like picking a preset in Figma. */
 export function createPresetFrame(editor, p) {

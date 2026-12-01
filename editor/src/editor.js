@@ -17,7 +17,7 @@ import { CommentTool, CommentLayer } from './tools/comment.js';
 import { CodeLayer } from './render/code.js';
 import { hitTest } from './core/hittest.js';
 import { Rulers } from './ui/rulers.js';
-import { createInstance } from './core/figma.js';
+import { createInstance } from './core/structure.js';
 
 export const TOOL_INFO = {
   move: { label: 'Move', key: 'V' },
@@ -85,7 +85,7 @@ export class Editor {
     };
     for (const t of ['frame', 'section', 'slice', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'image']) this.tools[t] = new ShapeTool(this, t);
     this.lastUsed = { move: 'move', frame: 'frame', shape: 'rect', draw: 'pen', type: 'text', code: 'code' };
-    /** Toolbar mode, like Figma's switcher: 'design' or 'draw' (Dev Mode is the host's). */
+    /** Dock mode: 'design' or 'draw' (the Code view belongs to the host). */
     this.mode = 'design';
 
     this.rulers = new Rulers(this);
@@ -110,12 +110,12 @@ export class Editor {
     this.root.classList.toggle('dz-outlines', !!this.viewOptions.outlines);
     this.root.classList.toggle('dz-has-rulers', !!this.viewOptions.rulers);
   }
-  /** Asks the host app to do something outside the canvas (minimize UI, Dev Mode, present, export…). */
+  /** Asks the host app to do something outside the canvas (minimize UI, Code view, present, export…). */
   ui(action, detail = {}) {
     this.root.dispatchEvent(new CustomEvent('dz:ui', { bubbles: true, detail: { action, ...detail } }));
   }
 
-  /** Switches the toolbar between Design and Draw, like Figma's mode switcher. */
+  /** Switches the dock between Design and Draw. */
   setMode(mode) {
     if (this.mode === mode) return;
     this.mode = mode;
@@ -342,7 +342,7 @@ export class Editor {
     });
     store.emit('selection');
   }
-  /** Opens a file picker; images are then placed by clicking or dragging (Figma's place image). */
+  /** Opens a file picker; images are then placed by clicking or dragging (place image). */
   pickImages() {
     const input = document.createElement('input');
     input.type = 'file';

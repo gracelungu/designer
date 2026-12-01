@@ -1,9 +1,9 @@
-// PNG, JPG and SVG export of layers, at a scale, like Figma's Export section.
+// PNG, JPG and SVG export of layers, at a scale.
 
 import { exportSVG } from './scene.js';
 
 export async function exportImage(store, ids, { scale = 1, format = 'PNG' } = {}) {
-  // A slice exports everything on the page inside its area, like Figma.
+  // A slice exports everything on the page inside its area.
   const slice = ids.length === 1 && store.get(ids[0])?.type === 'slice' ? store.get(ids[0]) : null;
   const box = slice ? store.worldBox(slice.id) : store.selectionBox(ids);
   const svg = slice ? exportSVG(store, store.doc.root.filter((id) => id !== slice.id), box) : exportSVG(store, ids);

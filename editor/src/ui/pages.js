@@ -1,8 +1,8 @@
-// Pages list at the top of the left sidebar, like Figma: add, switch, rename, duplicate, delete.
+// Pages list at the top of the left sidebar: add, switch, rename, duplicate, delete.
 
 import { h, showMenu } from './dom.js';
 import { ICONS } from './icons.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 
 export class PagesPanel {
   constructor(editor, el) {

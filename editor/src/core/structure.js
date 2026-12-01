@@ -134,7 +134,7 @@ export const isInstance = (n) => !!n && n.component?.kind === 'instance';
 
 export const COMPONENT = '#111111';
 
-/** Wraps the selection in a component, or turns each selected frame into one (Figma's Create component). */
+/** Wraps the selection in a component, or turns each selected frame into one . */
 export function createComponent(store) {
   const sel = paintOrder(store, store.selection).map((id) => store.get(id)).filter(Boolean);
   if (!sel.length) return [];
@@ -332,7 +332,7 @@ export function mainOf(store, id) {
   return n ? store.get(n.component.main) : null;
 }
 
-/** Puts main components side by side in a component set, naming them "Property 1=…" like Figma. */
+/** Puts main components side by side in a component set, naming them "Property 1=…". */
 export function combineAsVariants(store) {
   const sel = paintOrder(store, store.selection).map((id) => store.get(id)).filter(isMain);
   if (sel.length < 2) return null;
@@ -430,7 +430,7 @@ export const BOOLEAN_OPS = [
 ];
 export const BOOLEAN_LABEL = { union: 'Union', subtract: 'Subtract', intersect: 'Intersect', exclude: 'Exclude' };
 
-/** Combines the selection into a boolean group (non-destructive, like Figma). */
+/** Combines the selection into a boolean group (non-destructive). */
 export function booleanOp(store, op) {
   const sel = store.selected();
   if (sel.length === 1 && sel[0].type === 'group' && sel[0].boolean) {
@@ -457,7 +457,7 @@ export function booleanOp(store, op) {
   return g.id;
 }
 
-/** Groups the selection and uses its bottom layer as the mask (Figma's Use as mask). */
+/** Groups the selection and uses its bottom layer as the mask . */
 export function useAsMask(store) {
   const sel = store.selected();
   // toggling off: a selected mask layer stops being a mask

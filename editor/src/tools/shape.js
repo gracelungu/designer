@@ -134,7 +134,7 @@ export class ShapeTool {
     Object.assign(n, { x: lp.x, y: lp.y, w: Math.max(1, w), h: Math.max(1, h) });
   }
 
-  /** Drawing a frame or section around layers moves them inside it, like Figma. */
+  /** Drawing a frame or section around layers moves them inside it. */
   adoptEnclosed(frame) {
     const store = this.store;
     const box = store.worldBox(frame.id);

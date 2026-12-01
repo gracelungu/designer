@@ -192,7 +192,7 @@ export class LayersPanel {
       if (e.key === 'Tab') {
         e.preventDefault();
         finish(true);
-        // Tab renames the next layer, like Figma
+        // Tab renames the next layer
         const rows = this.rows().map((r) => r.n.id);
         const next = rows[rows.indexOf(id) + (e.shiftKey ? -1 : 1)];
         if (next) { store.select([next]); const el = this.el.querySelector(`[data-id="${next}"] .dz-layer-name`); if (el) this.startRename(next, el); }

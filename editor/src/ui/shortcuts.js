@@ -1,11 +1,11 @@
-// Figma-style keyboard shortcuts, clipboard and the context menu.
+// Keyboard shortcuts (the common design-tool set), clipboard and the context menu.
 
 import * as C from '../core/commands.js';
 import { showMenu, closeMenu, toast } from './dom.js';
 import { hitTest } from '../core/hittest.js';
 import { pickTarget } from '../tools/select.js';
 import { actions, contextMenu } from './menus.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 
 // Keys typed in fields, or anywhere inside an element marked data-canvas-keys="off" (a host app's chat, say), stay there.
 const isTyping = (t) => t && (t.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [data-canvas-keys="off"]'));
@@ -42,7 +42,7 @@ export const SHORTCUTS = [
     ['Zoom in / out', 'Mod + / Mod -'], ['Zoom to 100%', 'Shift 0'], ['Zoom to fit', 'Shift 1'], ['Zoom to selection', 'Shift 2'],
     ['Zoom with the wheel', 'Mod scroll'], ['Pan', 'Space drag'], ['Next / previous frame', 'N / Shift N'],
     ['Rulers', 'Shift R'], ['Layout guides', 'Shift G'], ['Pixel grid', "Shift '"], ['Outlines', 'Mod Y'],
-    ['Minimize UI', 'Shift Mod \\'], ['Show / hide UI', 'Mod \\'], ['Dev Mode', 'Shift D'], ['Present', 'Alt Mod Enter'],
+    ['Minimize UI', 'Shift Mod \\'], ['Show / hide UI', 'Mod \\'], ['Code view', 'Shift D'], ['Present', 'Alt Mod Enter'],
   ]],
   ['Export', [['Copy as PNG', 'Shift Mod C'], ['Export selection', 'Shift Mod E'], ['Paste to replace', 'Shift Mod R']]],
   ['While drawing or resizing', [

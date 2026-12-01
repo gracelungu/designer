@@ -71,7 +71,7 @@ export class Rulers {
       this.draw(this.top, r.width, SIZE, 'x');
       this.draw(this.left, SIZE, r.height, 'y');
     }
-    // guides (shown whenever rulers are on, like Figma)
+    // guides (shown whenever rulers are on)
     const v = this.store.view;
     this.guideLayer.replaceChildren();
     if (!on) return;
