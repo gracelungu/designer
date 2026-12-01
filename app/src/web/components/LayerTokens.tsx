@@ -13,7 +13,7 @@ export interface LayerValue {
 const px = (v?: string) => parseFloat(v ?? '') || 0;
 const solidColor = (paints?: { type?: string; color?: string; visible?: boolean }[]) => paints?.find((f) => f.type === 'solid' && f.visible !== false && f.color)?.color;
 
-/** The values on a layer that a token could stand for, in Figma's terms. */
+/** The values on a layer that a token could stand for, in design-tool terms. */
 export function layerValues(n: EditorNode, styles?: Record<string, string>): LayerValue[] {
   const out: LayerValue[] = [];
   const add = (prop: string, value: string | number | undefined | null, kind: TokenKind) => {

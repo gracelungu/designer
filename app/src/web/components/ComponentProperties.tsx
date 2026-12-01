@@ -2,8 +2,8 @@ import type { CodeInfo, Editor } from '../../../../editor/src/index.js';
 import { PropRow, useCanvasTick } from './CodePanel';
 
 /**
- * The props of a selected live component, in the Design panel like Figma's component properties, so editing
- * them doesn't need Dev Mode. Prop edits re-render the real component; changes go to code from Branches.
+ * The props of a selected live component, in the Style panel, so editing
+ * them doesn't need the Code view. Prop edits re-render the real component; changes go to code from Branches.
  */
 export function ComponentProperties({ editor, onVariant, onSend, pending }: {
   editor: Editor;

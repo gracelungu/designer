@@ -390,7 +390,7 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
     const s = await store();
     const main = s.nodes[s.sel[0]];
     assert(main.component && main.component.kind === 'main', 'not a component');
-    const inst = await S(async (id) => { const F = await import('/src/core/figma.js'); return F.createInstance(window.designer.store, id); }, main.id);
+    const inst = await S(async (id) => { const F = await import('/src/core/structure.js'); return F.createInstance(window.designer.store, id); }, main.id);
     await S(([id]) => { const st = window.designer.store; const m = st.get(id); st.checkpoint(); st.get(m.children[0]).fills = [{ type: 'solid', color: '#FF0000', opacity: 1 }]; st.commit(); }, [main.id]);
     const i = await node(inst);
     const kid = await node(i.children[0]);
@@ -400,10 +400,10 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
 
   await check('Pages: add and switch keeps each page\'s layers', async () => {
     const before = (await store()).root.length;
-    await S(async () => (await import('/src/core/figma.js')).addPage(window.designer.store, 'Page 2'));
+    await S(async () => (await import('/src/core/structure.js')).addPage(window.designer.store, 'Page 2'));
     assert((await store()).root.length === 0, 'new page not empty');
-    const pages = await S(async () => (await import('/src/core/figma.js')).pages(window.designer.store).map((p) => p.id));
-    await S(async (id) => (await import('/src/core/figma.js')).switchPage(window.designer.store, id), pages[0]);
+    const pages = await S(async () => (await import('/src/core/structure.js')).pages(window.designer.store).map((p) => p.id));
+    await S(async (id) => (await import('/src/core/structure.js')).switchPage(window.designer.store, id), pages[0]);
     assert((await store()).root.length === before, 'first page lost layers');
   });
 
@@ -416,9 +416,11 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
   });
 
 
-  await check('Toolbar has Figma\'s groups and the Draw / Design / Dev Mode switcher', async () => {
+  await check('Toolbar has its tool groups and the Design / Draw / Code switch', async () => {
     const groups = await page.locator('.dz-tb-more').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-    assert(JSON.stringify(groups) === JSON.stringify(['Move tools', 'Region tools', 'Shape tools', 'Creation tools', 'Type tools', 'Code tools']), 'groups ' + groups);
+    assert(JSON.stringify(groups) === JSON.stringify(['Select and navigate', 'Frames and areas', 'Shapes and media', 'Pen and pencil', 'Text', 'Code']), 'groups ' + groups);
+    const modes = await page.locator('.dz-tb-mode').evaluateAll((els) => els.map((e) => e.textContent));
+    assert(JSON.stringify(modes) === JSON.stringify(['Design', 'Draw', 'Code']), 'modes ' + modes);
     assert(await page.locator('.dz-tb-mode').count() === 3, 'modes');
     await page.locator('[data-mode="draw"]').click();
     await page.waitForTimeout(60);
@@ -472,7 +474,7 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
     assert(card && card.spec && card.children.length === 4, 'no spec card');
   });
 
-  await check('Cmd/Ctrl+K opens the Actions panel and runs a search result', async () => {
+  await check('Cmd/Ctrl+K opens the command menu and runs a search result', async () => {
     await page.mouse.click(5, 300);
     await press(MOD + '+k');
     assert(await page.locator('.dz-actions').count() === 1, 'no actions panel');

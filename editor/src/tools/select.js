@@ -11,7 +11,7 @@ import { handleAt, frameLabels, resizeCursor, rotateCursor } from '../render/ove
 
 const DRAG_THRESHOLD = 3;
 
-/** Figma's click target rules: children of top-level frames are picked directly,
+/** Click target rules: children of top-level frames are picked directly,
  *  groups need a double click, and Cmd/Ctrl picks the deepest layer. */
 export function pickTarget(store, chain, deep) {
   if (!chain || !chain.length) return null;

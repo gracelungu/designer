@@ -1,12 +1,12 @@
 # Canvas editor
 
-A Figma-style design canvas with working tools, written as plain ES modules with no build step and no dependencies. It is the canvas the Designer app will mount; the prototype in `../prototype` only simulated the toolbar.
+A design canvas with working tools, written as plain ES modules with no build step and no dependencies. It is the canvas the Designer app will mount; the prototype in `../prototype` only simulated the toolbar.
 
 Run it with any static server from this folder, for example `npx http-server editor` then open `/index.html`. Work is saved in the browser's local storage.
 
 ## What works
 
-- **Tools (bottom toolbar, Figma's grouping):** Move (V), Hand (H or hold Space), Scale (K), Frame (F) with device presets, Section (Shift+S), Rectangle (R), Line (L), Arrow (Shift+L), Ellipse (O), Polygon, Star, Place image (Shift+Cmd+K, or drop or paste images), Pen (P), Pencil (Shift+P), Text (T), Comment (C).
+- **Tools (the dock at the bottom):** Move (V), Hand (H or hold Space), Scale (K), Frame (F) with device presets, Section (Shift+S), Rectangle (R), Line (L), Arrow (Shift+L), Ellipse (O), Polygon, Star, Place image (Shift+Cmd+K, or drop or paste images), Pen (P), Pencil (Shift+P), Text (T), Comment (C).
 - **Selection:** click, Shift+click, marquee, Cmd+click for the deepest layer, double-click to go into groups, Enter and Shift+Enter for children and parent, Tab between siblings. Children of top-level frames are picked directly, like Figma.
 - **Transform:** move with smart guides and snapping to edges and centres, whole-pixel positions, Shift to lock an axis, Alt-drag to duplicate; resize from corners and edges (Shift keeps proportions, Alt from the centre), rotate just outside a corner (Shift for 15°), line endpoints, flips, nudging with arrows.
 - **Structure:** group and ungroup, frame selection, drag into and out of frames, drawing a frame around layers adopts them, constraints when a frame resizes, layer ordering, hide and lock.

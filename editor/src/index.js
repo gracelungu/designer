@@ -16,5 +16,5 @@ export { PagesPanel } from './ui/pages.js';
 export { AssetsPanel } from './ui/assets.js';
 export { Presenter } from './ui/present.js';
 export { mainMenu, zoomMenu, contextMenu, actions, setTheme } from './ui/menus.js';
-export * as figma from './core/figma.js';
+export * as structure from './core/structure.js';
 export { exportImage, copyAsPNG } from './render/export.js';

@@ -72,7 +72,7 @@ it('automatically publishes from one Designer window and joins and updates from 
     await teammate.locator('[data-testid="variation"].on', { hasText: 'New navigation' }).waitFor();
     await teammate.getByText('Shared workspace', { exact: true }).click();
     await teammate.getByText('Product design · Tracked in Git').waitFor();
-    await teammate.getByRole('button', { name: 'File', exact: true }).click();
+    await teammate.getByRole('button', { name: 'Layers', exact: true }).click();
     await teammate.getByRole('tree').getByText('First review', { exact: true }).waitFor();
 
     await edit(sender, 'Second review');
@@ -81,7 +81,7 @@ it('automatically publishes from one Designer window and joins and updates from 
     await teammate.getByRole('button', { name: 'Version history', exact: true }).click();
     await teammate.getByRole('button', { name: 'Sync design now' }).click();
     await teammate.getByText('Received the team’s changes', { exact: false }).waitFor();
-    await teammate.getByRole('button', { name: 'File', exact: true }).click();
+    await teammate.getByRole('button', { name: 'Layers', exact: true }).click();
     await teammate.getByRole('tree').getByText('Second review', { exact: true }).waitFor();
   } finally {
     await browser.close();

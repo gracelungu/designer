@@ -1,12 +1,12 @@
 # Designer
 
-**A Figma-style canvas for your real codebase, driven by the Claude Code already on your computer.**
+**A design canvas for your real codebase, driven by the Claude Code already on your computer.**
 
 Designer is a desktop app for product designers. You open your team's repository, see the live product and its components on an infinite canvas, and change them the way you would in a design tool. Your changes become real code through your local Claude Code, and you hand them to developers as a pull request, without touching git or a terminal.
 
 > **Status: early.** The [app](app/) runs as a local server or a Mac app, and drives the `claude` CLI installed on your computer. The clickable prototype below shows the full design, with its AI simulated.
 >
-> [Try the clickable prototype](https://claude.ai/artifact/MWMd2fJTtkMxULsEz61p6j) · [Canvas editor with working Figma-style tools](editor/README.md) · [Read the product plan and architecture](docs/plan.md)
+> [Try the clickable prototype](https://claude.ai/artifact/MWMd2fJTtkMxULsEz61p6j) · [Canvas editor with working design tools](editor/README.md) · [Read the product plan and architecture](docs/plan.md)
 
 ---
 

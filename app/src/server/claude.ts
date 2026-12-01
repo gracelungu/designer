@@ -27,8 +27,28 @@ export function findClaude(env: NodeJS.ProcessEnv = process.env): string | undef
 
 /**
  * Apps started from Finder don't get the login shell's PATH or exported
- * variables (such as ANTHROPIC_API_KEY). Read them from the user's shell once.
+ * variables (such as ANTHROPIC_API_KEY). Read them from the user's shell once,
+ * but only the ones Claude Code, git and package managers need: other secrets in
+ * the shell (cloud keys, database URLs) stay out of Designer and of every process it starts.
  */
+export const SHELL_ENV_ALLOW = [
+  /^PATH$/,
+  /^(ANTHROPIC|CLAUDE|CLAUDE_CODE)_/,
+  /^(AWS_PROFILE|AWS_REGION|AWS_DEFAULT_REGION|AWS_CONFIG_FILE|AWS_SHARED_CREDENTIALS_FILE)$/, // Claude Code on Amazon Bedrock
+  /^(CLOUD_ML_REGION|GOOGLE_CLOUD_PROJECT|GOOGLE_APPLICATION_CREDENTIALS|VERTEX_REGION_.*)$/, // Claude Code on Google Cloud
+  /^(AZURE_.*|FOUNDRY_.*)$/, // Claude Code on Microsoft Foundry
+  /^(HTTPS?_PROXY|NO_PROXY|https?_proxy|no_proxy|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR)$/,
+  /^(SSH_AUTH_SOCK|GIT_SSH_COMMAND|GIT_.*|GH_HOST)$/,
+  /^(NVM_DIR|NVM_BIN|VOLTA_HOME|PNPM_HOME|BUN_INSTALL|ASDF_DIR|ASDF_DATA_DIR|FNM_DIR|COREPACK_HOME|NPM_CONFIG_.*|npm_config_.*)$/,
+  /^(LANG|LC_.*|EDITOR|VISUAL|SHELL|TMPDIR)$/,
+];
+
+/** AWS keys are only taken when the shell says Claude Code runs on Amazon Bedrock. */
+const BEDROCK_KEYS = /^(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AWS_BEARER_TOKEN_BEDROCK)$/;
+
+export const shellEnvAllowed = (key: string, shell: Record<string, string> = {}) =>
+  SHELL_ENV_ALLOW.some((r) => r.test(key)) || (BEDROCK_KEYS.test(key) && !!shell.CLAUDE_CODE_USE_BEDROCK);
+
 export async function loadLoginShellEnv(): Promise<void> {
   if (process.platform === 'win32') return;
   const shell = process.env.SHELL || '/bin/zsh';
@@ -36,11 +56,16 @@ export async function loadLoginShellEnv(): Promise<void> {
     const marker = '__DESIGNER_ENV__';
     const { stdout } = await run(shell, ['-ilc', `echo ${marker}; env; echo ${marker}`], { timeout: 8000, maxBuffer: 4 * 1024 * 1024 });
     const block = stdout.split(marker)[1] ?? '';
+    const vars: Record<string, string> = {};
+    for (const line of block.split('\n')) {
+      const i = line.indexOf('=');
+      if (i > 0) vars[line.slice(0, i)] = line.slice(i + 1);
+    }
     for (const line of block.split('\n')) {
       const i = line.indexOf('=');
       if (i <= 0) continue;
       const key = line.slice(0, i);
-      if (!/^[A-Z_][A-Z0-9_]*$/i.test(key)) continue;
+      if (!/^[A-Z_][A-Z0-9_]*$/i.test(key) || !shellEnvAllowed(key, vars)) continue;
       if (key === 'PATH') process.env.PATH = line.slice(i + 1);
       else if (process.env[key] === undefined) process.env[key] = line.slice(i + 1);
     }
@@ -97,10 +122,18 @@ export function parsePermissionModes(help: string): string[] {
   return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
 }
 
-export function modeOptions(values: string[]): ModeOption[] {
+/**
+ * Bypass permissions lets Claude run any command without asking, so it is only offered when the
+ * person (or their admin) opts in with DESIGNER_ALLOW_BYPASS=1. Claude Code's own managed settings
+ * (disableBypassPermissionsMode) still apply on top of this.
+ */
+export const bypassAllowed = (env: NodeJS.ProcessEnv = process.env) => env.DESIGNER_ALLOW_BYPASS === '1';
+
+export function modeOptions(values: string[], allowBypass = bypassAllowed()): ModeOption[] {
   // Show the safest modes first, as Claude Code does.
   const order = ['default', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'];
   return [...values]
+    .filter((v) => allowBypass || v !== 'bypassPermissions')
     .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
     .map((value) => ({ value, ...(MODE_LABELS[value] ?? { label: value, description: '' }) }));
 }

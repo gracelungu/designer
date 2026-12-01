@@ -4,7 +4,7 @@ import * as G from '../core/geometry.js';
 import { pathFor, vectorPath } from '../core/paths.js';
 import { isLine, isFrameLike } from '../core/model.js';
 import { escapeHTML } from './text.js';
-import { isMain, isInstance, isSet, COMPONENT } from '../core/figma.js';
+import { isMain, isInstance, isSet, COMPONENT } from '../core/structure.js';
 
 export const SEL = '#0C8CE9';
 export const GUIDE = '#F43F5E';
@@ -295,7 +295,7 @@ export function renderOverlay(editor) {
     const pts = o.pencil.map((p) => editor.toScreen(p));
     s += `<polyline points="${poly(pts)}" fill="none" stroke="#111" stroke-width="${Math.max(1, (o.pencilWidth || 2) * store.view.zoom)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
-  // components and their instances get their own selection color (our black, not Figma's purple)
+  // components and their instances get their own selection color (our black)
   if (store.selection.length && store.selection.every((id) => inComponent(store, id))) s = s.split(SEL).join(COMPONENT);
   return s;
 }
@@ -306,7 +306,7 @@ function inComponent(store, id) {
   return false;
 }
 
-/** Blue noodles from layers with interactions to their destination frames, like Figma's Prototype tab. */
+/** Connector lines from layers with interactions to their destination frames, in the Interactions tab. */
 function connections(editor) {
   const store = editor.store;
   let s = '';

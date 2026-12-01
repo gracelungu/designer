@@ -81,7 +81,7 @@ editor.root.addEventListener('dz:ui', (e) => {
   if (action === 'minimize-ui') app.classList.toggle('minimized');
   if (action === 'hide-ui') app.classList.toggle('ui-hidden');
   if (action === 'present') presenter.open();
-  if (action === 'dev-mode') { devMode = !devMode; app.classList.toggle('dev', devMode); store.emit('options'); toast(devMode ? 'Dev Mode: the Inspect tab shows CSS' : 'Design mode'); }
+  if (action === 'dev-mode') { devMode = !devMode; app.classList.toggle('dev', devMode); store.emit('options'); toast(devMode ? 'Code view: the Code tab shows CSS' : 'Design mode'); }
   if (action === 'panel' && (tab === 'file' || tab === 'assets')) { app.classList.remove('minimized'); showTab(tab); }
   if (action === 'actions') askAI();
 });
