@@ -1,0 +1,26 @@
+<!-- title: Introduction | description: Designer is an open-source desktop app that puts a design canvas on top of your real repository and uses the Claude Code on your computer to turn design changes into code. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/canvas-style.webp" alt="The Designer window: layers on the left, frames on the canvas, the Style tab on the right and the dock at the bottom" width="1920" height="1200"></div><figcaption>The Designer canvas with the layer list, the Style tab and the dock.</figcaption></figure>
+
+<h2>What Designer is</h2>
+<p>Designer is a design tool that works on the code your team ships. You open a repository, see its components rendered live on an infinite canvas, and change them the way you would in any design tool. Simple changes are written straight to the source; anything bigger goes to Claude, running through the Claude Code already installed on your computer. When you're happy, Designer saves your work on a branch and opens a pull request for developers to review.</p>
+<p>The repository is the source of truth. Design files, comments and token pairs are kept in a <code>.designer</code> folder inside it, so they travel with the code and reach teammates with a single <strong>Get latest</strong>.</p>
+
+<h2>Who it's for</h2>
+<ul>
+  <li><strong>Product designers</strong> who want what they design to be the real thing, without a terminal or git commands.</li>
+  <li><strong>Design-system teams</strong> who need to see components, tokens and drift between the design file and the code in one place.</li>
+  <li><strong>Developers</strong> who'd rather review a pull request with before and after pictures than rebuild a mock-up.</li>
+</ul>
+
+<h2>Status</h2>
+<div class="note"><p><strong>Early preview.</strong> Designer runs as a local server in your browser, or as a Mac app. Features change quickly and some flows have only been tested with stand-ins (for example the Figma plugin). Please report what breaks on <a href="https://github.com/gracelungu/designer/issues">GitHub issues</a>.</p></div>
+
+<h2>Where to go next</h2>
+<div class="card-grid">
+  <a class="card-link" href="{{docs}}install/"><b>Install and first run</b><span>Requirements, the Mac app, running from source and the demo project.</span></a>
+  <a class="card-link" href="{{docs}}concepts/"><b>How Designer works</b><span>Projects, the relay, live frames, and where your work is saved.</span></a>
+  <a class="card-link" href="{{docs}}canvas/"><b>The canvas</b><span>Tools, the dock, modes, pages, layers and shortcuts.</span></a>
+  <a class="card-link" href="{{docs}}claude/"><b>Working with Claude</b><span>Chat, permissions, modes and reviewing what Claude changed.</span></a>
+  <a class="card-link" href="{{docs}}privacy/"><b>Privacy</b><span>What leaves your computer, and when.</span></a>
+  <a class="card-link" href="{{docs}}legal/"><b>Independence and legal</b><span>Trademarks, licences and the terms of the services Designer works with.</span></a>
+</div>

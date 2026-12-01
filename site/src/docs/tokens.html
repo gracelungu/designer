@@ -1,0 +1,22 @@
+<!-- title: Variables and tokens | description: See every design token in your repository in one list, edit values on the canvas, and spot drift between your design file's variables and the code. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/variables.webp" alt="The Variables tab in Code view, listing colour tokens with filters All, Differs, Only in Figma, Only in code and In sync" width="1920" height="1200" loading="lazy"></div><figcaption>The Variables tab, reading the demo project's stylesheet.</figcaption></figure>
+
+<h2>One list for design and code</h2>
+<p>Open Code view and choose <strong>Variables</strong>. Designer lists the tokens it finds in your repository next to any design variables you've brought in, and marks each pair <strong>In sync</strong>, <strong>Differs</strong>, <strong>Only in Figma</strong> or <strong>Only in code</strong>. Filter by any of these, or search by name.</p>
+
+<h2>Where tokens come from</h2>
+<ul>
+  <li><strong>Code:</strong> CSS custom properties in any stylesheet (<code>:root</code>, theme selectors, Tailwind v4 <code>@theme</code>), and the <code>theme</code> and <code>theme.extend</code> values of a Tailwind v3 config: colours, spacing, radii, font families and sizes, shadows. <code>var()</code> references are followed.</li>
+  <li><strong>Design:</strong> <strong>Pull from Figma</strong> reads the variables used by your current selection through Figma's desktop MCP server. <strong>Import file…</strong> takes a variables export, W3C design tokens (DTCG) or a Tokens Studio file. Either way they're saved to <code>.designer/figma-variables.json</code>, so the whole team sees the same drift after Get latest.</li>
+</ul>
+
+<h2>How pairs are matched</h2>
+<p>Names are compared after normalising them, so <code>Color/Primary/500</code>, <code>--color-primary-500</code> and <code>colors.primary.500</code> pair up. A mode named Dark pairs with a dark selector such as <code>[data-theme="dark"]</code> or <code>.dark</code>. When names really differ, <strong>Link to a code token…</strong> saves the pair to <code>.designer/token-links.json</code>.</p>
+<p>Values are compared the way a designer would: <code>#2563EB</code>, <code>rgb(37 99 235)</code> and a 0–1 RGBA are the same colour, and <code>16</code>, <code>16px</code> and <code>1rem</code> are the same size.</p>
+
+<h2>Editing tokens</h2>
+<p>Change a value in the list and press <kbd>Enter</kbd>. Designer writes it to the stylesheet or Tailwind file, in the notation already used there, and every component that uses the token follows on the canvas. Each token change gets a before and after picture like any other change.</p>
+<p>For drift, <strong>Use Figma value</strong> writes the design value into the code. The other direction is <strong>Copy code value</strong>, since design variables are changed in the design tool.</p>
+
+<h2>Tokens on the canvas</h2>
+<p>With a layer selected, the Style tab shows the token behind each fill, stroke, radius, font, gap and padding value, flags values whose token differs, and points out hard-coded values that should be tokens. Claude reads the same pairs, so "fix the drift" or "use our tokens" works from the chat.</p>

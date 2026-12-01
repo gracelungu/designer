@@ -1,0 +1,27 @@
+<!-- title: Code view | description: Code view shows the code side of whatever you select: CSS and component links in Inspect, what changed in Changes, design tokens in Variables, and the two-way link between canvas and code in Sync. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/code-view.webp" alt="Code view on a selected rectangle: Inspect tab with Link to a component, Build in code with Claude, and CSS" width="1920" height="1200" loading="lazy"></div><figcaption>Code view's Inspect tab for a rectangle.</figcaption></figure>
+
+<h2>Opening Code view</h2>
+<p>Switch the dock's mode to <strong>Code</strong>, or press <kbd>Shift</kbd> <kbd>D</kbd>. A <strong>Code view</strong> badge appears at the top right, and the right panel shows four tabs.</p>
+
+<h2>Inspect</h2>
+<ul>
+  <li>The CSS of the selected layer, with <strong>Copy CSS</strong>.</li>
+  <li><strong>Link to a component</strong> connects a design layer to its source in the repository.</li>
+  <li><strong>Build in code with Claude</strong> turns a design layer into a real component.</li>
+  <li>For a live component: its props, size and a JSX snippet with <strong>Copy code</strong>.</li>
+</ul>
+
+<h2>Changes</h2>
+<p>Every file Claude changed in this session, with line counts, a diff and visual changes for the affected components. Shows whether the work is saved as a version yet.</p>
+<figure><div class="shot"><img src="{{root}}assets/shots/changes.webp" alt="The Changes tab listing a visual change and a file changed by Claude with its diff" width="1920" height="1200" loading="lazy"></div><figcaption>Changes after one edit from Claude.</figcaption></figure>
+
+<h2>Variables</h2>
+<p>All your design tokens in one list, with drift. See <a href="{{docs}}tokens/">Variables and tokens</a>.</p>
+
+<h2>Sync</h2>
+<p>Layers linked to code stay in step in both directions.</p>
+<ul>
+  <li><strong>Canvas to code.</strong> Sync lists changed properties on linked layers. <strong>Copy changes</strong> hands the source and the property diff to a developer, who can mark it implemented. <strong>Propose code change</strong> asks Claude to prepare a diff in a temporary copy of the source, and you apply it after review.</li>
+  <li><strong>Code to canvas.</strong> Designer watches the repository. After a pull, commit or branch switch, it reloads live components and compares rendered properties. A property changed only in code can update by itself; one you also changed on the canvas asks you to choose <strong>Use code</strong> or <strong>Keep my design</strong>.</li>
+</ul>

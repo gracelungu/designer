@@ -1,0 +1,40 @@
+<!-- title: Install and first run | description: What you need, how to get the Mac app or run Designer from source, and how to try it on the bundled demo project. -->
+<h2>Requirements</h2>
+<ul>
+  <li><strong>Claude Code</strong>, installed and signed in on your computer (<code>claude</code> on your <code>PATH</code>). Designer uses it for everything AI; it has no AI of its own. Any sign-in Claude Code supports works: your Claude plan, an Anthropic API key, or a cloud provider your company uses.</li>
+  <li><strong>git</strong>, set up with your usual sign-in for your git host.</li>
+  <li><strong>macOS</strong> for the desktop app. The local server version runs anywhere Node does.</li>
+  <li><strong>Node.js 20 or newer</strong>, to run from source and to run most JavaScript projects.</li>
+  <li>Optional: the <strong>GitHub CLI</strong> (<code>gh auth login</code>) to open pull requests in one click.</li>
+</ul>
+
+<h2>The Mac app</h2>
+<p>Mac builds for Apple silicon and Intel are made by the repository's macOS workflow. Tagged versions are published on the <a href="https://github.com/gracelungu/designer/releases">Releases page</a> as a <code>.dmg</code> and <code>.zip</code>.</p>
+<div class="note"><p><strong>Unsigned builds</strong></p><p>Until a build is signed and notarised, macOS blocks it the first time. Right-click Designer.app, choose <strong>Open</strong>, and confirm. Or run <code>xattr -cr /Applications/Designer.app</code> once.</p></div>
+<p>The app checks for updates shortly after launch and every few hours. Signed builds update in the background and show <strong>Restart to update</strong>; unsigned builds show a link to the new release.</p>
+
+<h2>Run from source</h2>
+<pre><code>git clone https://github.com/gracelungu/designer
+cd designer/app
+npm install
+npm run build
+npm start                 # opens http://127.0.0.1:4818</code></pre>
+<p>To open a project straight away, or use another port:</p>
+<pre><code>npm start -- --project ~/code/my-repo --port 4818 --no-open</code></pre>
+<p>For working on Designer itself, <code>npm run dev</code> serves the UI with hot reload on port 5173 and the server on 4818.</p>
+
+<h2>First run</h2>
+<ol>
+  <li>Designer opens on an empty canvas. The status line under the chat shows which Claude Code it found, for example <em>Claude Code x.y on this computer</em>.</li>
+  <li>Open the file menu (the project name, top left) and choose <strong>Projects…</strong>.</li>
+  <li>Pick <strong>Open the demo project</strong> to try Designer on <em>Lumen</em>, a small pricing page with tokens and three components. It's copied to <code>~/Designer/Lumen demo</code> as its own git repository, so nothing you do touches the app.</li>
+  <li>Or choose <strong>Import repository</strong> and pick a folder of your own. See <a href="{{docs}}components/">Components from code</a>.</li>
+</ol>
+<figure><div class="shot"><img src="{{root}}assets/shots/library.webp" alt="The Library after opening the demo project, listing Badge, Button and PriceCard" width="1920" height="1200" loading="lazy"></div><figcaption>The demo project open, with its three components in the Library.</figcaption></figure>
+
+<h2>Try asking Claude</h2>
+<ul>
+  <li>"Run this project and put the pricing page on the canvas."</li>
+  <li>"Make the cards denser and the primary button pill-shaped."</li>
+  <li>"Add a Ghost variant to Button, with a story."</li>
+</ul>

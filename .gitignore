@@ -5,3 +5,4 @@ out/
 .env
 *.log
 app/THIRD_PARTY_NOTICES.md
+site/_site/

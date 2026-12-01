@@ -6,6 +6,8 @@ Designer is a desktop app for product designers. You open your team's repository
 
 > **Status: early.** The [app](app/) runs as a local server or a Mac app, and drives the `claude` CLI installed on your computer. The clickable prototype below shows the full design, with its AI simulated.
 >
+> **Website and docs: [gracelungu.github.io/designer](https://gracelungu.github.io/designer/)**
+>
 > [Try the clickable prototype](https://claude.ai/artifact/MWMd2fJTtkMxULsEz61p6j) · [Canvas editor with working design tools](editor/README.md) · [Read the product plan and architecture](docs/plan.md)
 
 ---
@@ -101,7 +103,8 @@ The full design is in [docs/plan.md](docs/plan.md). It covers every component, t
 
 ```
 app/                            The app: local server, web UI and Mac shell (see app/README.md)
-.github/workflows/              CI checks and the unsigned macOS build
+.github/workflows/              CI checks, the unsigned macOS build and the website deploy
+site/                           The website and docs (plain HTML, built by site/build.mjs)
 docs/plan.md                    Product plan and architecture
 prototype/workspace.dc.html     Source of the clickable UI prototype
 LICENSE                         Apache License 2.0

@@ -1,0 +1,39 @@
+<!-- title: Import from Figma | description: Bring frames, sections and components from Figma onto the canvas as editable layers, through the Designer Bridge plugin, your Figma account, or Figma's desktop MCP server. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/import.webp" alt="The Import from Figma window with Designer Bridge setup steps and a six-digit pairing code" width="1920" height="1200" loading="lazy"></div><figcaption>Import from Figma, showing how to connect the Designer Bridge plugin.</figcaption></figure>
+
+<h2>Three ways in</h2>
+<p>Open the file menu and choose <strong>Import from Figma</strong>. It's a browser for your Figma work: teams, projects, files, pages and frames. Pick frames, sections or components, across pages, and Designer puts them on the canvas as editable layers. It can then ask Claude to link the layers to your coded components.</p>
+<ol>
+  <li><strong>Designer Bridge</strong>, a small plugin for Figma, imports the file you have open, in the desktop app or the browser. Install it once from <code>figma-plugin/manifest.json</code> (the window shows the path with a Copy button), run it, and type the six-digit pairing code Designer shows.</li>
+  <li><strong>A Figma account</strong>: paste a personal access token with read access to file content, projects, file metadata and the current user, to browse your teams' projects and files without opening them. Add each team once by its link.</li>
+  <li><strong>Desktop selection (MCP)</strong>: Figma's own desktop MCP server, turned on in the Figma desktop app. Claude reads your current selection and rebuilds it.</li>
+</ol>
+<p>The box at the top takes any Figma link: team, project, file, branch, page or frame. A frame link opens its page with that frame picked.</p>
+
+<h2>Only what you ask for</h2>
+<p>Designer reads only what you open or pick in this window, through Figma's public REST API, plugin API or MCP server. Nothing is fetched in the background. Previews are loaded only when you click <strong>Show previews</strong>.</p>
+<div class="note"><p><strong>Figma's limits and terms apply.</strong></p><p>Figma's APIs have rate limits that depend on your plan and seat. Designer stays within them: it caches answers for up to a week, and when Figma asks it to wait, it stops and shows you how long. It never retries around a limit. Using Figma through Designer is under your own Figma account and Figma's terms.</p></div>
+
+<h2>What comes across</h2>
+<ul>
+  <li>Frames, components, instances and sections become frames, with fill, stroke, corner radius, clipping, drop shadow, auto layout and sizing.</li>
+  <li>Text keeps family, size, weight, colour, alignment, line height, letter spacing and italic.</li>
+  <li>Rectangles, ellipses, lines and groups come across as they are; vectors, stars, polygons and boolean shapes come in as SVG; image fills as images.</li>
+  <li>Gradients use their first colour for now; grid auto layout and absolutely positioned children are simplified, and the import message says so.</li>
+</ul>
+
+<h2>Privacy and security</h2>
+<ul>
+  <li>The token is kept in the macOS Keychain, the Linux Secret Service or Electron's safe storage. It's never written to a settings file or passed on a command line.</li>
+  <li>Cached answers live in <code>.designer/figma-cache/</code> and expire after 7 days.</li>
+  <li><strong>Account → Clear Figma data</strong> deletes the token, remembered teams and the cache.</li>
+  <li>The plugin talks only to <code>127.0.0.1</code>, every request must carry the pairing code, and requests from web pages are refused. <strong>New code</strong> drops the paired plugin.</li>
+  <li>The plugin asks for no special permissions, and nothing it reads leaves your computer.</li>
+</ul>
+
+<h2>Not done yet</h2>
+<ul>
+  <li>Designer Bridge has been tested with a stand-in, not yet inside the real Figma app by the project's CI.</li>
+  <li>Signing in with Figma (OAuth) instead of a token needs a registered app, and isn't available yet.</li>
+  <li>Variables, styles and component properties are imported through the Variables tab, not with frames.</li>
+</ul>

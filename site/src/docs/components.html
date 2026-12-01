@@ -1,0 +1,25 @@
+<!-- title: Components from code | description: Import a repository, let Claude set up the relay once, and place live React, Vue and Svelte components on the canvas with their real props and variants. -->
+<h2>Import a repository</h2>
+<ol>
+  <li>Open the file menu and choose <strong>Projects…</strong>, then <strong>Import repository</strong>. Recent projects are listed too; one whose relay is ready opens straight away.</li>
+  <li>Choose the folder. Designer detects the framework and package manager (monorepos included), installs dependencies if they're missing, and can start the dev server on a free port.</li>
+  <li><strong>Claude sets up the relay.</strong> Your local Claude Code reads the repository, read-only, and works out how each component mounts. The result is saved as <code>.designer/components.json</code>, and Designer shows each step and the files Claude is reading while it works.</li>
+  <li>Pick the component groups you want. They're laid out on a <strong>Components</strong> page, each one rendered live from its source in an isolated frame.</li>
+</ol>
+
+<h2>The Library</h2>
+<p>The Library tab lists <strong>Local components</strong> (made on the canvas) and <strong>Components from code</strong>. Search, drag one in, or use <strong>Show all on canvas</strong>. <strong>Rescan</strong> updates the list after source changes.</p>
+<figure><div class="shot"><img src="{{root}}assets/shots/library.webp" alt="The Library with Components from code: Badge, Button and PriceCard, and Relay ready" width="1920" height="1200" loading="lazy"></div><figcaption>Three components from the demo's code, with the relay ready.</figcaption></figure>
+
+<h2>Props and variants</h2>
+<p>Select a live component and its props appear in the Style tab, no Code view needed. Change them and the frame re-renders. <strong>Add variant</strong> places a copy with its own props next to it, so you can lay out every state of a component side by side.</p>
+<p>Prop changes stay on that canvas instance until you send them to the repository, so exploring never changes the code by accident.</p>
+
+<h2>Frameworks</h2>
+<p>Designer scans React, Vue and Svelte components without installing anything. For other stacks, you can link a component by file in <code>.designer/components.json</code>, for example <code>{"name": "Badge", "file": "templates/badge.html"}</code>. A live preview needs a runnable story or preview; a source link works without one for handoff and comments.</p>
+
+<h2>Running the whole app</h2>
+<p>Choose <strong>Run full app</strong> from the project menu, or ask Claude to "run this project". Designer saves the launch recipe in <code>.designer/run.json</code> so the next run, and your teammates' runs, skip the setup.</p>
+
+<h2>Components that don't exist yet</h2>
+<p>When an imported design uses a component your code doesn't have, Designer marks it <strong>Not in code</strong>. Select it, open Code view and choose <strong>Build in code with Claude</strong>: Claude builds the component with its variants, a story and your tokens, then links the two.</p>
