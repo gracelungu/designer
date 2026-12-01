@@ -1,0 +1,21 @@
+{
+  "name": "Designer Bridge",
+  "id": "designer-bridge-local",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ],
+    "devAllowedDomains": [
+      "http://localhost:4819",
+      "http://127.0.0.1:4819"
+    ],
+    "reasoning": "Connects only to the Designer app running on this computer, to import the open file."
+  }
+}
