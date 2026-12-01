@@ -104,7 +104,7 @@ function ComponentCode({ n, editor, onAsk }: { n: EditorNode; editor: Editor; on
   );
 }
 
-function PropRow({ name, arg, value, changed, onChange }: { name: string; arg: Arg; value: unknown; changed: boolean; onChange: (v: unknown) => void }) {
+export function PropRow({ name, arg, value, changed, onChange }: { name: string; arg: Arg; value: unknown; changed: boolean; onChange: (v: unknown) => void }) {
   const control = arg.control ?? (arg.type === 'boolean' ? 'boolean' : arg.type === 'number' ? 'number' : arg.options ? 'select' : 'text');
   let input;
   if (control === 'boolean')

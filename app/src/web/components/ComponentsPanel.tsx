@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { componentKey, type ComponentCatalogStatus, type ComponentEntry, type ComponentScanStep, type ProjectInfo } from '../../shared/protocol';
 
-export function ComponentsPanel({ project, onPlace, onDesign, onScan, onAddProject, onAgentSetup, opening }: {
+export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan, onAddProject, onAgentSetup, opening }: {
   project: ProjectInfo | null;
   onPlace: (component: ComponentEntry) => Promise<void>;
+  onPlaceAll: () => Promise<void>;
   onDesign: (component: ComponentEntry) => Promise<void>;
   onScan: () => Promise<void>;
   onAddProject: () => void;
@@ -27,7 +28,12 @@ export function ComponentsPanel({ project, onPlace, onDesign, onScan, onAddProje
     }
   }
 
-  if (!project) return <div className="empty"><button className="btn" onClick={onAddProject}>Open a project</button></div>;
+  if (!project) return (
+    <div className="empty components-empty">
+      <p>Bring in a repository to see its real components here, live on the canvas.</p>
+      <button className="btn primary" onClick={onAddProject}>Import repository</button>
+    </div>
+  );
 
   const query = filter.trim().toLowerCase();
   const grouped = new Map<string, ComponentEntry[]>();
@@ -47,6 +53,11 @@ export function ComponentsPanel({ project, onPlace, onDesign, onScan, onAddProje
         <input className="input" aria-label="Search components" placeholder="Search components" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <button className="btn small" disabled={unavailable || scanning} onClick={() => void act('scan', onScan)}>Rescan</button>
       </div>
+      {project.components.length > 0 && (
+        <div className="component-controls">
+          <button className="btn small primary grow" disabled={unavailable || scanning} onClick={() => void act('all', onPlaceAll)}>Show all on canvas</button>
+        </div>
+      )}
       {project.catalog && <ProjectScan status={project.catalog} count={project.components.length} onAgentSetup={onAgentSetup} />}
       {busy && busy !== 'scan' && <div className="hint" role="status">Preparing component preview…</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
@@ -90,7 +101,7 @@ const SCAN_STEPS: { id: ComponentScanStep; title: string; detail: string }[] = [
   { id: 'validate', title: 'Check the catalog', detail: 'Checking source paths and adding components to the list' },
 ];
 
-function ProjectScan({ status, count, onAgentSetup }: { status: ComponentCatalogStatus; count: number; onAgentSetup: () => void }) {
+export function ProjectScan({ status, count, onAgentSetup }: { status: ComponentCatalogStatus; count: number; onAgentSetup: () => void }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const current = SCAN_STEPS.findIndex((step) => step.id === status.step);
   const complete = status.state === 'ready';
@@ -104,7 +115,7 @@ function ProjectScan({ status, count, onAgentSetup }: { status: ComponentCatalog
     <div className="project-scan" aria-label="Project analysis">
       {complete ? (
         <button className="scan-summary" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}>
-          <span aria-hidden="true">✓</span> {count} {count === 1 ? 'component' : 'components'} · Scan complete
+          <span aria-hidden="true">✓</span> {count} {count === 1 ? 'component' : 'components'} · {status.relay ? 'Relay ready' : 'Scan complete'}
         </button>
       ) : <strong>{status.state === 'failed' ? 'Project scan stopped' : 'Analyzing project'}</strong>}
       {(!complete || historyOpen) && (

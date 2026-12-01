@@ -131,6 +131,56 @@ export interface ComponentCatalogStatus {
   step?: ComponentScanStep;
   activity?: string;
   detail?: string;
+  /** Loaded from the component relay saved in the repo (.designer/components.json), so Claude did not need to run. */
+  relay?: boolean;
+  /** When Claude last prepared the relay. */
+  updatedAt?: number;
+}
+
+/** A project opened before, for the Projects list. */
+export interface RecentProject {
+  path: string;
+  name: string;
+  openedAt: number;
+  /** The repo already has a component relay, so it opens without a scan. */
+  relay: boolean;
+}
+
+export interface PullRequestInfo {
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'draft' | 'merged' | 'closed';
+}
+
+export interface BranchInfo {
+  name: string;
+  current: boolean;
+  /** Exists in this checkout. */
+  local: boolean;
+  /** Exists on origin. */
+  remote: boolean;
+  /** Commits on this branch that the main branch does not have, and the reverse. */
+  ahead: number;
+  behind: number;
+  updated: number;
+  title: string;
+  author?: string;
+  pr?: PullRequestInfo;
+}
+
+export interface BranchList {
+  current: string | null;
+  base: string;
+  /** Uncommitted files. */
+  changed: number;
+  /** Commits on the current branch not on its upstream yet, and the reverse. */
+  unpushed: number;
+  incoming: number;
+  remote?: string;
+  /** Pull requests come from GitHub through gh; null when gh is not available, with the reason. */
+  pullRequests: { available: boolean; reason?: string };
+  branches: BranchInfo[];
 }
 
 export interface ComponentSource {
