@@ -1,0 +1,40 @@
+<!-- title: Contributing | description: How to run Designer from source, run the tests, and propose changes that keep the project independent. -->
+<h2>Get the code</h2>
+<pre><code>git clone https://github.com/gracelungu/designer
+cd designer/app
+npm install
+npm run dev               # UI on :5173, server on :4818</code></pre>
+
+<h2>What's where</h2>
+<div class="table-wrap"><table>
+  <tr><th>Folder</th><th>What it holds</th></tr>
+  <tr><td><code>app/</code></td><td>The app: local server, web UI and the Mac shell</td></tr>
+  <tr><td><code>editor/</code></td><td>The canvas editor, plain ES modules with no build step</td></tr>
+  <tr><td><code>figma-plugin/</code></td><td>Designer Bridge, the import plugin</td></tr>
+  <tr><td><code>docs/</code></td><td>Product plan, design notes and the independent design guide</td></tr>
+  <tr><td><code>site/</code></td><td>This website</td></tr>
+</table></div>
+
+<h2>Tests</h2>
+<div class="table-wrap"><table>
+  <tr><th>Command</th><th>Covers</th></tr>
+  <tr><td><code>npm test</code></td><td>Unit and integration tests: the Claude Code protocol, MCP server, Figma, tokens, the HTTP server and its security, and more</td></tr>
+  <tr><td><code>npm run test:e2e</code></td><td>The built UI in Chromium with a stand-in Claude Code (run <code>npm run build</code> first)</td></tr>
+  <tr><td><code>node ../editor/tests/e2e.cjs</code></td><td>The canvas editor's own checks</td></tr>
+  <tr><td><code>npm run test:smoke</code></td><td>The desktop app, headless</td></tr>
+</table></div>
+<p>The tests use stand-ins for Claude Code and external services, so they need neither a sign-in nor the network.</p>
+
+<h2>Ground rules</h2>
+<ul>
+  <li>Read the <a href="https://github.com/gracelungu/designer/blob/main/docs/independent-design.md">independent design guide</a> before any UI or naming work. Use the concepts design tools share, never another product's feature names, icons, screenshots or copy.</li>
+  <li>Integrations read only what the person asks for, within the service's limits and terms.</li>
+  <li>Keep tokens and secrets out of git and logs.</li>
+  <li>New dependencies need a permissive licence; CI checks it.</li>
+</ul>
+
+<h2>This website</h2>
+<p>The site is plain HTML and CSS in <code>site/src</code>, built by a dependency-free script:</p>
+<pre><code>node site/build.mjs       # writes site/_site
+npx serve site/_site      # or any static server</code></pre>
+<p>It deploys to GitHub Pages from main. Every docs page has an <em>Edit this page</em> link at the bottom.</p>

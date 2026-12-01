@@ -1,0 +1,28 @@
+<!-- title: Home, projects and files | description: Designer opens on Home, which lists your work by where the code already lives: organizations from your git remotes, one project per repository, and any number of design files in each. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/home.webp" alt="Home showing Recents: design file cards from several projects and drafts, with the organization switcher and project list on the left" width="1920" height="1147" loading="lazy"></div><figcaption>Home, with recent files across projects and drafts.</figcaption></figure>
+
+<h2>How work is organized</h2>
+<p>Nothing needs setting up. Designer reads the organization from each repository's git remote.</p>
+<div class="table-wrap"><table>
+  <tr><th>In Designer</th><th>Comes from</th><th>Saved where</th></tr>
+  <tr><td>Organization (switcher at the top left)</td><td>The GitHub, Azure DevOps or GitLab organization or user in the repository's <code>origin</code> remote. Repositories with no remote are under <strong>This computer</strong>.</td><td>Nowhere; it's read from git</td></tr>
+  <tr><td>Project</td><td>One repository</td><td>The repository itself</td></tr>
+  <tr><td>Design file, with its own pages</td><td>A file in the repository</td><td><code>.designer/canvas.json</code> (the main file) and <code>.designer/files/&lt;id&gt;.json</code></td></tr>
+  <tr><td>Draft</td><td>A design file in no repository</td><td><code>~/Designer</code></td></tr>
+</table></div>
+<p>Most teams have several repositories (a web app, a mobile app, a design system), and those read naturally as projects in one organization. A team with a single repository gets one project with many files.</p>
+
+<h2>The screens</h2>
+<ul>
+  <li><strong>Recents</strong>: files you opened lately, across every project and your drafts.</li>
+  <li><strong>Drafts</strong>: files that aren't in any repository.</li>
+  <li><strong>All projects</strong>: the organization's repositories on this computer, with covers of their first files. For a GitHub organization, repositories you can access but haven't cloned are listed under <strong>Not on this computer</strong>, with <strong>Clone and open</strong> (needs the GitHub CLI signed in).</li>
+  <li><strong>A project</strong>: its design files, its branch, and <strong>New design file</strong>.</li>
+</ul>
+<p>Right-click a card, or use its ⋯ button, to open, rename or move it to the trash. Trashed files are copied to <code>~/Designer/.designer/trash</code> before they're removed from the repository. <strong>Back to files</strong> in the main menu returns to Home.</p>
+
+<h2>Saved and shared</h2>
+<p>Edits save to disk as you go. A design file reaches teammates once it's committed, with Save version or Share for review, so its card shows <strong>Not shared yet</strong> until then, and Recents has an <strong>Only on this computer</strong> tab. Files follow the repository's branches: switch branch and you see the files on that branch.</p>
+
+<h2>Where Designer looks for repositories</h2>
+<p>Among the ones you opened before, their neighbouring folders, and the usual code folders (<code>~/dev</code>, <code>~/code</code>, <code>~/Projects</code>, <code>~/src</code>, <code>~/repos</code>, <code>~/GitHub</code>, <code>~/Developer</code> and a few more), one level deep. Card images are kept in <code>~/Designer/.designer/thumbs</code>, never in the repository.</p>

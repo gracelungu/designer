@@ -1,0 +1,29 @@
+<!-- title: Privacy | description: Designer runs on your computer. The project runs no servers and collects nothing: no account, no analytics, no telemetry, no crash reports. -->
+<h2>The short version</h2>
+<ul>
+  <li>There is no Designer account and no Designer server.</li>
+  <li>Designer sends nothing to the Designer project: no analytics, telemetry or crash reports.</li>
+  <li>Your data only goes where your own tools already send it (Claude Code, your design tool, your git host) and only when you use that feature.</li>
+</ul>
+
+<h2>What leaves your computer</h2>
+<div class="table-wrap"><table>
+  <tr><th>Where to</th><th>What</th><th>When</th><th>Under whose terms</th></tr>
+  <tr><td>Anthropic, or the cloud provider your Claude Code uses (Amazon Bedrock, Google Cloud, Microsoft Foundry)</td><td>Your prompts, and the files and screenshots Claude Code reads to answer them</td><td>When you ask Claude something</td><td>Your own Claude account or API key, through the Claude Code on your computer. Designer never sees or stores your Claude sign-in.</td></tr>
+  <tr><td>Figma</td><td>Requests for the files and frames you pick</td><td>When you import from Figma</td><td>Your own Figma account and Figma's terms</td></tr>
+  <tr><td>Your git host (GitHub, GitLab, Azure DevOps…)</td><td>Commits and branches you share, pull requests and their comments</td><td>When you save, share, or get latest</td><td>Your own git sign-in on this computer</td></tr>
+  <tr><td>GitHub releases</td><td>A check for a newer Designer version</td><td>When the Mac app starts, and every few hours</td><td>No personal data beyond what any download sends</td></tr>
+</table></div>
+
+<h2>What Designer stores on your computer</h2>
+<ul>
+  <li>Settings, chats and transcripts in the Designer folder in your home directory (<code>~/Designer</code>). Chats are also Claude Code's own session files.</li>
+  <li>A <code>.designer</code> folder inside each repository for design data you choose to keep with the code, such as the canvas, comments and imported design variables. Before and after pictures stay out of git.</li>
+  <li>If you add a Figma personal access token, it is kept in your system's keychain, readable only by your user account. Cached Figma answers expire after 7 days and can be cleared at any time with <strong>Clear Figma data</strong>.</li>
+</ul>
+
+<h2>Environment variables</h2>
+<p>Designer passes on only the environment variables Claude Code, git and package managers need (for example <code>PATH</code>, <code>ANTHROPIC_*</code>, <code>CLAUDE_*</code>, proxy and cloud-provider settings), not every secret in your shell.</p>
+
+<h2>Questions</h2>
+<p>Open an issue on <a href="https://github.com/gracelungu/designer/issues">GitHub</a>. The source of truth for this page is <a href="https://github.com/gracelungu/designer/blob/main/PRIVACY.md">PRIVACY.md</a> in the repository.</p>

@@ -1,0 +1,61 @@
+<!-- title: The canvas | description: Draw, lay out and prototype on an infinite canvas: the left rail, pages and layers, the dock and its three modes, the Style and Interactions tabs, components, and the Command menu. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/canvas-style.webp" alt="Three frames on the canvas, the layer tree on the left, the Style tab on the right and the dock at the bottom" width="1920" height="1200" loading="lazy"></div><figcaption>Frames drawn on the canvas, with the layer tree and the dock.</figcaption></figure>
+
+<h2>The window</h2>
+<ul>
+  <li><strong>The left rail</strong> switches the left panel: <strong>Layers</strong> (pages and the layer tree), <strong>Library</strong> (your components), <strong>Claude</strong> (the chat), <strong>Comments</strong>, <strong>Branches</strong> and <strong>History</strong>.</li>
+  <li><strong>The file menu</strong> is the project name at the top left. It holds Projects, Import repository, Import from Figma, Save version and more.</li>
+  <li><strong>The canvas</strong> is in the middle. Hold <kbd>Space</kbd> and drag to pan; <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and scroll to zoom.</li>
+  <li><strong>The right panel</strong> has the <strong>Style</strong> and <strong>Interactions</strong> tabs in design mode, and the Code view tabs in code mode.</li>
+  <li><strong>The dock</strong> floats at the bottom with the mode switch and the tools.</li>
+</ul>
+
+<h2>The dock and its modes</h2>
+<p>The dock starts with a three-way mode switch:</p>
+<ul>
+  <li><strong>Design</strong> for drawing, layout and properties.</li>
+  <li><strong>Draw</strong> for freehand work: pen, brush and pencil, with a selection bar for masks, boolean groups, grouping, flipping and making components.</li>
+  <li><strong>Code</strong> shows the code side of whatever you select. See <a href="{{docs}}code-view/">Code view</a>.</li>
+</ul>
+<p>Next come the tools, grouped with small menus for related tools, then Comment and the Command menu.</p>
+
+<h2>Tools and shortcuts</h2>
+<div class="table-wrap"><table>
+  <tr><th>Tool</th><th>Key</th><th>Tool</th><th>Key</th></tr>
+  <tr><td>Move</td><td><kbd>V</kbd></td><td>Hand</td><td><kbd>H</kbd> or hold <kbd>Space</kbd></td></tr>
+  <tr><td>Frame</td><td><kbd>F</kbd></td><td>Section</td><td><kbd>Shift</kbd> <kbd>S</kbd></td></tr>
+  <tr><td>Rectangle</td><td><kbd>R</kbd></td><td>Ellipse</td><td><kbd>O</kbd></td></tr>
+  <tr><td>Line</td><td><kbd>L</kbd></td><td>Arrow</td><td><kbd>Shift</kbd> <kbd>L</kbd></td></tr>
+  <tr><td>Pen</td><td><kbd>P</kbd></td><td>Pencil</td><td><kbd>Shift</kbd> <kbd>P</kbd></td></tr>
+  <tr><td>Text</td><td><kbd>T</kbd></td><td>Comment</td><td><kbd>C</kbd></td></tr>
+  <tr><td>Place image</td><td><kbd>Shift</kbd> <kbd>⌘</kbd> <kbd>K</kbd></td><td>Scale</td><td><kbd>K</kbd></td></tr>
+  <tr><td>Auto layout</td><td><kbd>Shift</kbd> <kbd>A</kbd></td><td>Code view</td><td><kbd>Shift</kbd> <kbd>D</kbd></td></tr>
+  <tr><td>Command menu</td><td><kbd>⌘</kbd> <kbd>K</kbd></td><td>All shortcuts</td><td><kbd>Shift</kbd> <kbd>?</kbd></td></tr>
+</table></div>
+<p>On Windows and Linux, use <kbd>Ctrl</kbd> where this page says <kbd>⌘</kbd>.</p>
+
+<h2>Pages and layers</h2>
+<p>Add, rename, duplicate and delete pages from the Layers panel. The layer tree supports multi-select, renaming (double-click or <kbd>⌘</kbd> <kbd>R</kbd>), drag to reorder or nest, and hide and lock. Selecting works the way designers expect: click, <kbd>Shift</kbd>-click, marquee, <kbd>⌘</kbd>-click for the deepest layer, double-click to go into groups, <kbd>Enter</kbd> and <kbd>Shift</kbd> <kbd>Enter</kbd> for children and parent.</p>
+
+<h2>The Style tab</h2>
+<p>With something selected, the Style tab shows position, layout (including auto layout with direction, gap, padding, alignment and hug, fill or fixed sizing), appearance, typography, fill (solid, linear and radial gradient, image, blend modes), stroke, effects and export. Number fields accept maths and scrub when you drag their label. For a layer linked to code, the tab also shows the token behind each value and flags hard-coded values. For a live component, it shows the component's props.</p>
+
+<h2>Components and variants</h2>
+<p>Select layers and press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>K</kbd> to make a component. Instances keep track of overrides, and can be reset or detached. Variants group related components. Components from your codebase sit beside these in the Library; see <a href="{{docs}}components/">Components from code</a>.</p>
+
+<h2>The Interactions tab</h2>
+<p>Connect frames to make a clickable prototype: pick a trigger (on click, on drag, while hovering, while pressing), an action (navigate, back, open a link) and a transition (instant, dissolve, slide, push). Set a flow start and present it with <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>Enter</kbd> or the play button.</p>
+
+<h2>Also on the canvas</h2>
+<ul>
+  <li>Boolean groups (union, subtract, intersect, exclude) and masks, kept non-destructive.</li>
+  <li>Rulers (<kbd>Shift</kbd> <kbd>R</kbd>), guides, the pixel grid, outlines (<kbd>⌘</kbd> <kbd>Y</kbd>) and layout guides (<kbd>Shift</kbd> <kbd>G</kbd>), with snapping and smart guides.</li>
+  <li>Export to PNG, JPG and SVG at any scale, copy as PNG, and slices.</li>
+  <li>Undo and redo for everything; copy and paste layers and properties.</li>
+</ul>
+
+<h2>The Command menu</h2>
+<p>Press <kbd>⌘</kbd> <kbd>K</kbd> to search every command, the component library, or to send a question straight to Claude.</p>
+
+<h2>What's next</h2>
+<p>Vector editing (flatten, outline stroke, boolean geometry on paths), rich text with mixed styles, local styles and variables, auto layout wrap and min/max sizes, animated transitions between states, and find and replace are on the <a href="https://github.com/gracelungu/designer/blob/main/docs/editor-roadmap.md">editor roadmap</a>.</p>

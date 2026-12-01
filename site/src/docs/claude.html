@@ -1,0 +1,38 @@
+<!-- title: Working with Claude | description: Designer drives the Claude Code installed on your computer. Chat from the Claude tab, select things on the canvas to give context, approve edits, and keep or discard what Claude changed. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/claude-permission.webp" alt="The Claude tab: a message, Claude editing, and a permission card with the diff and Allow and Deny" width="1920" height="1200" loading="lazy"></div><figcaption>Claude asks before editing a file, and shows the change.</figcaption></figure>
+
+<h2>Your own Claude Code</h2>
+<p>Designer launches the <code>claude</code> already installed on your computer and talks to it through its headless stream protocol. It doesn't bundle Claude Code, ship an API key, or see your sign-in. So Designer uses your sign-in, settings, <code>CLAUDE.md</code>, skills, hooks and MCP servers, and its chats are ordinary Claude Code sessions that <code>claude --resume</code> also lists.</p>
+<p>Nothing in the menus is hardcoded: models and their effort levels, slash commands and skills, agents, permission modes and MCP servers all come from your Claude Code.</p>
+
+<h2>Chatting</h2>
+<ul>
+  <li>Open the <strong>Claude</strong> tab in the left rail. Start from a suggestion (<em>Run this project</em>, <em>Put a component on the canvas</em>, <em>Import my Figma selection</em>, <em>Explain this repo's design system</em>) or type your own.</li>
+  <li><strong>Select something first</strong> to give Claude context. The selection appears as a chip in the message, and Claude gets the layer, its source file and line.</li>
+  <li>Type <kbd>/</kbd> for your commands and skills. The settings button lists MCP servers and their status.</li>
+  <li>Pick the model, effort and permission mode under the message box. The history button reopens earlier chats; <strong>New chat</strong> starts fresh in the open project.</li>
+</ul>
+<figure><div class="shot"><img src="{{root}}assets/shots/claude-empty.webp" alt="A new chat in the Claude tab, with suggestions" width="1920" height="1200" loading="lazy"></div><figcaption>A new chat, with suggestions to start from.</figcaption></figure>
+
+<h2>Permissions</h2>
+<p>In the default mode, each edit Claude wants to make arrives as a card with the diff and <strong>Allow</strong> or <strong>Deny</strong>. Other modes from your Claude Code, such as planning first or accepting edits automatically, work as they do in the terminal. "Bypass permissions" is hidden unless <code>DESIGNER_ALLOW_BYPASS=1</code> is set, and your organization's managed settings always apply.</p>
+
+<h2>Reviewing and undoing</h2>
+<ul>
+  <li>Every edit shows <strong>Before</strong> and <strong>After</strong>, from the moment just before Claude touched the file. See <a href="{{docs}}visual-review/">Visual review</a> for the pictures.</li>
+  <li><strong>Rewind</strong> restores files to an earlier checkpoint of the chat.</li>
+  <li><strong>Stop</strong> interrupts Claude mid-turn.</li>
+  <li>Everything Claude changed in this session is listed in Code view under <strong>Changes</strong>.</li>
+</ul>
+
+<h2>What Claude can do on the canvas</h2>
+<p>Through Designer's own MCP server, Claude can open and run your project, read the canvas, add and update layers, show a component, read design tokens and their drift, and read and reply to comments. That's what makes requests like these work:</p>
+<ul>
+  <li>"Run this project and put the pricing page on the canvas."</li>
+  <li>"Build this frame as a component, with a story, using our tokens."</li>
+  <li>"Fix the drift between our design variables and the CSS."</li>
+  <li>"Answer the open comments on the checkout frame."</li>
+</ul>
+
+<h2>Anthropic's terms</h2>
+<p>Using Claude through Designer is using your own Claude Code, under Anthropic's terms for your account or API key. Designer doesn't change how Claude Code works or what it's allowed to do. See <a href="{{docs}}legal/">Independence and legal</a>.</p>

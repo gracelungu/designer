@@ -1,0 +1,24 @@
+<!-- title: Security | description: How Designer is built to stay safe on your computer, and how to report a vulnerability privately. -->
+<h2>Reporting a vulnerability</h2>
+<div class="note"><p>Please report security problems privately with GitHub's <strong>Report a vulnerability</strong> button on the repository's <a href="https://github.com/gracelungu/designer/security">Security tab</a>, not in a public issue. We aim to reply within a week.</p></div>
+
+<h2>How Designer is built to stay safe</h2>
+<ul>
+  <li><strong>Local only.</strong> The app's server listens on <code>127.0.0.1</code>, checks the <code>Host</code> header (against DNS rebinding) and requires a random per-run token on every HTTP and WebSocket request, including its MCP server.</li>
+  <li><strong>Your own accounts.</strong> Claude Code runs as installed, unmodified, with your own sign-in. Designer never handles Claude credentials.</li>
+  <li><strong>Least environment.</strong> Only the environment variables Claude Code, git and package managers need are passed to the processes Designer starts.</li>
+  <li><strong>Guarded permissions.</strong> Claude Code's permission modes apply. "Bypass permissions" is hidden unless <code>DESIGNER_ALLOW_BYPASS=1</code> is set, and Claude Code's managed settings still apply.</li>
+  <li><strong>Paired plugin.</strong> The Figma plugin connection uses a separate loopback port. Every request must carry a six-digit pairing code, and requests from web pages are refused.</li>
+  <li><strong>Secrets in the keychain.</strong> A Figma token goes in the macOS Keychain, the Linux Secret Service or Electron's safe storage; it is never written to a settings file or a command line.</li>
+  <li><strong>Isolated changes.</strong> Proposals and checks run in temporary copies of your project, so your working copy only changes when you apply something.</li>
+  <li><strong>Dependencies.</strong> Every package licence is checked in CI, and shipped packages are listed in <code>THIRD_PARTY_NOTICES.md</code> inside the app.</li>
+  <li><strong>Signed releases.</strong> Mac builds are signed and notarised when built by the release workflow with the project's certificates.</li>
+</ul>
+
+<h2>Things to keep in mind</h2>
+<ul>
+  <li>Claude Code can run commands in your project, like it does in the terminal. Open projects you trust, and keep a permission mode that asks before edits for unfamiliar code.</li>
+  <li>Setting up a project can install its dependencies and start its dev server, which runs that project's own code and scripts.</li>
+  <li>Automatic team sync pulls teammates' commits into your checkout. Use it with repositories and collaborators you trust.</li>
+</ul>
+<p>The source of truth for this page is <a href="https://github.com/gracelungu/designer/blob/main/SECURITY.md">SECURITY.md</a> in the repository.</p>
