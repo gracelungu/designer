@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { margin: 0; font: 12px/1.4 Inter, system-ui, sans-serif; color: var(--figma-color-text, #111); background: var(--figma-color-bg, #fff); }
+      .wrap { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+      .row { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; flex: none; }
+      .dot.on { background: #111; box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.15); }
+      .faint { color: var(--figma-color-text-secondary, #777); }
+      button { font: inherit; font-weight: 600; height: 32px; border-radius: 6px; border: 0; background: #111; color: #fff; cursor: pointer; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      code { font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="row"><span id="dot" class="dot"></span><span id="title">Looking for Designer…</span></div>
+      <div id="detail" class="faint">Open Designer on this computer, then choose Import from Figma.</div>
+      <button id="send" disabled>Send selection to Designer</button>
+      <div class="faint">Keep this window open while you import. Nothing leaves your computer.</div>
+    </div>
+    <script>
+      // The plugin sandbox can't use the network, so this window talks to Designer and relays jobs.
+      var BASES = ['http://localhost:4819', 'http://127.0.0.1:4819'];
+      var base = null;
+      var hello = null;
+      var stopped = false;
+
+      function ui(on, title, detail) {
+        document.getElementById('dot').className = 'dot' + (on ? ' on' : '');
+        document.getElementById('title').textContent = title;
+        document.getElementById('detail').textContent = detail;
+        document.getElementById('send').disabled = !on;
+      }
+
+      function post(path, body) {
+        return fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+          if (!r.ok) throw new Error('Designer answered ' + r.status);
+          return r.json();
+        });
+      }
+
+      var pending = {};
+      window.onmessage = function (e) {
+        var m = e.data.pluginMessage;
+        if (!m) return;
+        if (m.type === 'hello') {
+          hello = m.body;
+          connect();
+        } else if (m.type === 'state' && base) {
+          post('/bridge/state', m.body).catch(function () {});
+        } else if (m.type === 'reply' && pending[m.id]) {
+          pending[m.id](m);
+          delete pending[m.id];
+        }
+      };
+
+      function connect() {
+        var tries = BASES.map(function (b) {
+          return fetch(b + '/bridge/hello', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(hello) }).then(function (r) {
+            if (!r.ok) throw new Error();
+            return b;
+          });
+        });
+        Promise.any(tries).then(
+          function (b) {
+            base = b;
+            ui(true, 'Connected to Designer', hello.file && hello.file.name ? '“' + hello.file.name + '” is available to import.' : 'This file is available to import.');
+            loop();
+          },
+          function () {
+            base = null;
+            ui(false, 'Looking for Designer…', 'Open Designer on this computer, then choose Import from Figma.');
+            setTimeout(connect, 3000);
+          },
+        );
+      }
+
+      function loop() {
+        if (stopped || !base) return;
+        fetch(base + '/bridge/next?wait=20')
+          .then(function (r) { return r.json(); })
+          .then(function (job) {
+            if (job && job.id) {
+              new Promise(function (ok) {
+                pending[job.id] = ok;
+                parent.postMessage({ pluginMessage: { type: 'job', id: job.id, kind: job.kind, args: job.args } }, '*');
+              }).then(function (m) {
+                return post('/bridge/reply', { id: m.id, data: m.data, error: m.error });
+              }).catch(function () {});
+            }
+            loop();
+          })
+          .catch(function () {
+            // Designer closed or restarted: start over.
+            ui(false, 'Lost Designer', 'Reconnecting…');
+            base = null;
+            setTimeout(connect, 2000);
+          });
+      }
+
+      document.getElementById('send').onclick = function () {
+        parent.postMessage({ pluginMessage: { type: 'send-selection' } }, '*');
+      };
+      window.addEventListener('beforeunload', function () {
+        stopped = true;
+        if (base) navigator.sendBeacon && navigator.sendBeacon(base + '/bridge/bye', '{}');
+      });
+      parent.postMessage({ pluginMessage: { type: 'ready' } }, '*');
+    </script>
+  </body>
+</html>

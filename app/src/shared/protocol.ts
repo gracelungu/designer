@@ -442,7 +442,7 @@ export interface SimpleNode {
 }
 
 export type CanvasOp =
-  | { kind: 'add-nodes'; nodes: SimpleNode[]; nextToSelection?: boolean; select?: boolean }
+  | { kind: 'add-nodes'; nodes: SimpleNode[]; nextToSelection?: boolean; select?: boolean; /** Keep the layers' layout but move them as a block to free space. */ atFreeSpot?: boolean }
   | { kind: 'update-nodes'; updates: (Partial<SimpleNode> & { id: string })[] }
   | { kind: 'show-source-component'; project: string; component: ComponentEntry; nextToSelection?: boolean }
   | { kind: 'show-component'; storyId: string; title: string; src: string; args?: Record<string, unknown>; nextToSelection?: boolean; file?: string }
@@ -556,6 +556,7 @@ export type ChatItem =
   | { kind: 'error'; id: string; text: string };
 
 export type ServerMessage =
+  | { type: 'figma-bridge'; state: import('../server/figmaBridge').BridgeState; pushed?: boolean }
   | { type: 'session'; sessionId?: string; model?: string; effort?: string; mode?: PermissionMode; running: boolean; busy: boolean }
   | { type: 'item'; item: ChatItem }
   | { type: 'delta'; id: string; text: string }
