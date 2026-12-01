@@ -1,6 +1,6 @@
 // Creates the canvas editor once, with its toolbar, layers and properties panels, so React can
 // place those panels in the app's own sidebars without remounting them.
-import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
+import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, figma, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
 import { componentKey, type CanvasComment, type CanvasOp, type ComponentEntry, type ComponentSource, type PreviewFrame } from '../../shared/protocol';
 import { api } from '../api';
 import { buildNodes, canvasState, freeSpot, placeAt, selectionContext, storyIds, applySimple } from './convert';
@@ -22,6 +22,10 @@ export interface CanvasHost {
   canSync(): boolean;
   apply(op: CanvasOp): Promise<unknown>;
   placeComponent(project: string, component: ComponentEntry, nextToSelection?: boolean): Promise<string>;
+  /** Lays the repo's components out on a "Components" page, grouped like the source, each one live. */
+  placeComponents(project: string, components: ComponentEntry[]): Promise<{ page: string; placed: number }>;
+  /** A copy of a live component next to it, keeping its props, to try another state. */
+  addVariant(id: string): string | undefined;
   reconnectComponents(): void;
   placeStory(storyId: string, opts?: { nextToSelection?: boolean; title?: string; file?: string; args?: Record<string, unknown> }): Promise<string>;
   showPage(url: string, name?: string): Promise<string>;
@@ -273,6 +277,85 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
       });
       focusOn([id]);
       return id;
+    },
+    async placeComponents(project, components) {
+      if (loading || canvasProject !== project) throw new Error('Wait for the project canvas to open.');
+      const PAGE = 'Components';
+      const existing = (figma.pages(store) as { id: string; name: string }[]).find((p) => p.name === PAGE);
+      const page = existing ? existing.id : figma.addPage(store, PAGE) as string;
+      if (existing) figma.switchPage(store, page);
+      const onPage = new Set(store.doc.root.map((id: string) => store.get(id)?.code?.source).filter((s): s is ComponentSource => !!s).map((source) => componentKey(source)));
+      const groups = new Map<string, ComponentEntry[]>();
+      for (const c of components) {
+        if (onPage.has(componentKey(c))) continue;
+        const g = c.group || 'Components';
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g)!.push(c);
+      }
+      const COLS = 4, CELL_W = 360, CELL_H = 200;
+      const box = store.selectionBox(store.doc.root);
+      let y = box ? box.y + box.h + 160 : 0;
+      const ids: string[] = [];
+      store.transact(() => {
+        for (const [group, list] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+          const title = store.create('text', { x: 0, y, name: group });
+          title.text = { ...title.text, content: group, fontSize: 28, fontWeight: 600 };
+          title.fills = [{ type: 'solid', color: '#111111', opacity: 1, visible: true }];
+          y += 64;
+          list.forEach((component, i) => {
+            const node = store.create('code', { x: (i % COLS) * CELL_W, y: y + Math.floor(i / COLS) * CELL_H, name: component.name });
+            const source = { file: component.file, exportName: component.exportName };
+            node.code = { kind: 'component', src: null, title: component.name, hug: true, args: {}, source, file: source.file };
+            ids.push(node.id);
+          });
+          y += Math.ceil(list.length / COLS) * CELL_H + 80;
+        }
+      });
+      reconnectComponents();
+      requestAnimationFrame(() => (store.doc.root.length ? editor.zoomToFit() : undefined));
+      // Once the live renders report their sizes, pack each row tightly (unless the designer moved them meanwhile).
+      const placedAt = new Map(ids.map((id) => [id, { x: store.get(id)!.x, y: store.get(id)!.y }]));
+      setTimeout(() => {
+        if ((store.doc as { pageId?: string }).pageId !== page) return;
+        const rows = new Map<number, string[]>();
+        for (const [id, at] of placedAt) {
+          const n = store.get(id);
+          if (!n || n.x !== at.x || n.y !== at.y) continue;
+          if (!rows.has(at.y)) rows.set(at.y, []);
+          rows.get(at.y)!.push(id);
+        }
+        store.transact(() => {
+          for (const row of rows.values()) {
+            let x = 0;
+            for (const id of row.sort((a, b) => placedAt.get(a)!.x - placedAt.get(b)!.x)) {
+              const n = store.get(id)!;
+              n.x = x;
+              x += Math.max(n.w, 40) + 64;
+            }
+          }
+        });
+        editor.zoomToFit();
+      }, 2500);
+      return { page, placed: ids.length };
+    },
+    addVariant(id) {
+      const n = store.get(id);
+      if (!n || n.type !== 'code' || !n.code) return undefined;
+      const code = n.code;
+      const copy = store.transact(() => {
+        // Make room: layers to the right on the same row shift over, like inserting into a row in Figma.
+        const siblings = n.parent ? store.get(n.parent)?.children ?? [] : store.doc.root;
+        for (const id of siblings) {
+          const o = store.get(id);
+          if (!o || o.id === n.id || o.x < n.x + n.w || o.y >= n.y + n.h || o.y + o.h <= n.y) continue;
+          o.x += n.w + 40;
+        }
+        const c = store.create('code', { x: n.x + n.w + 40, y: n.y, name: `${n.name} / Variant` }, n.parent);
+        c.code = structuredClone({ ...code, args: { ...code.args } });
+        return c.id;
+      });
+      store.select([copy]);
+      return copy;
     },
     reconnectComponents,
     async placeStory(storyId, opts = {}) {

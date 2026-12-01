@@ -9,7 +9,7 @@ interface Listing {
 }
 
 /** Choose a folder to open in Designer. */
-export function ProjectPicker({ home, current, onOpen, onCancel, onDemo }: { home: string; current?: string; onOpen: (path: string) => Promise<void>; onCancel?: () => void; onDemo?: () => Promise<void> }) {
+export function ProjectPicker({ home, current, onOpen, onCancel, onDemo, title = 'Open a project', body = 'Choose the folder that contains your project.', action = 'Open this folder', embedded = false }: { home: string; current?: string; onOpen: (path: string) => Promise<void>; onCancel?: () => void; onDemo?: () => Promise<void>; title?: string; body?: string; action?: string; embedded?: boolean }) {
   const [dir, setDir] = useState<Listing>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,10 +34,10 @@ export function ProjectPicker({ home, current, onOpen, onCancel, onDemo }: { hom
     }
   };
   return (
-    <div className="modal picker" data-canvas-keys="off">
+    <div className={embedded ? 'picker embedded' : 'modal picker'} data-canvas-keys="off">
       <div>
-        <h3>Open a project</h3>
-        <p>Choose the folder that contains your project.</p>
+        {title && <h3>{title}</h3>}
+        {body && <p>{body}</p>}
         {(window.designerNative || onDemo) && (
           <div className="actions" style={{ marginBottom: 10, justifyContent: 'flex-start' }}>
             {window.designerNative && (
@@ -59,7 +59,7 @@ export function ProjectPicker({ home, current, onOpen, onCancel, onDemo }: { hom
               ))}
             </div>
             <div className="actions">
-              <button className="btn primary" disabled={busy} onClick={() => void open(() => onOpen(dir.path))}>{busy ? 'Scanning project files…' : 'Open this folder'}</button>
+              <button className="btn primary" disabled={busy} onClick={() => void open(() => onOpen(dir.path))}>{busy ? 'Scanning project files…' : action}</button>
               {onCancel && <button className="btn" disabled={busy} onClick={onCancel}>Cancel</button>}
             </div>
           </>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { Capabilities, ClaudeInstall, ComponentEntry, ProjectInfo, SetupState, VisualReview } from '../shared/protocol';
 import { api, socket } from './api';
 import { chatReducer, initialChat } from './store';
@@ -6,7 +6,6 @@ import { Chat, Spark, type CanvasContext, type Prefs } from './components/Chat';
 import { Changes } from './components/Changes';
 import { ClaudePanel, SessionsPanel } from './components/ClaudePanel';
 import { FigmaImport } from './components/FigmaImport';
-import { ProjectPicker } from './components/ProjectPicker';
 import { DesignPanel } from './components/DesignPanel';
 import { CodePanel, RenderedStyles } from './components/CodePanel';
 import { ComponentsPanel } from './components/ComponentsPanel';
@@ -23,6 +22,9 @@ import { download, mainMenu, showMenu } from '../../../editor/src/index.js';
 import { ReviewViewer, SendForReview, VisualChanges } from './components/VisualReview';
 import { useTeamSync } from './sync/team';
 import { VersionsPanel } from './components/Versions';
+import { ImportRepository } from './components/ImportRepository';
+import { BranchesPanel } from './components/BranchesPanel';
+import { ComponentProperties } from './components/ComponentProperties';
 
 interface Status {
   claude: ClaudeInstall;
@@ -83,7 +85,7 @@ function ClaudeSetup({ status, onRecheck }: { status: Status; onRecheck: (c: Cla
   );
 }
 
-type LeftTab = 'chat' | 'file' | 'assets' | 'comments' | 'versions';
+type LeftTab = 'chat' | 'file' | 'assets' | 'comments' | 'versions' | 'branches';
 type ChatView = 'chat' | 'history' | 'claude';
 
 function Workspace({ status, start, onRecheck }: { status: Status; start?: StartChoice; onRecheck: (claude: ClaudeInstall) => void }) {
@@ -99,9 +101,12 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const [codeTab, setCodeTab] = useState<'layer' | 'tokens' | 'changes'>('changes');
   const tokens = useTokenReport();
   const drift = tokens.report?.summary.drift ?? 0;
-  const [modal, setModal] = useState<'save' | 'share' | 'figma' | 'project' | null>(null);
+  const [modal, setModal] = useState<'save' | 'share' | 'figma' | null>(null);
+  const [importing, setImporting] = useState<'projects' | 'folder'>();
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [openingProject, setOpeningProject] = useState(false);
+  const openingRef = useRef(false);
+  openingRef.current = openingProject;
   const openingId = useRef(0);
   const [reviews, setReviews] = useState<VisualReview[]>([]);
   const [viewing, setViewing] = useState<VisualReview>();
@@ -125,6 +130,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   if (!syncRef.current) syncRef.current = new SyncController({ store: editor.store, measure: (id) => host.measureStory(id), reloadLive: () => host.reloadLive(), api });
   const sync = syncRef.current;
   const [syncOpen, setSyncOpen] = useState(false);
+  useSyncExternalStore((fn) => sync.on(fn), sync.snapshotVersion);
   const [minimized, setMinimized] = useState(false);
   const [uiHidden, setUiHidden] = useState(false);
   // Dev Mode (Shift+D or the toolbar switch) shows the code side of the selection, like Figma's Dev Mode.
@@ -454,12 +460,14 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   );
 
   const fileItems = [
-    { label: project ? 'Open another project…' : 'Open project…', action: () => setModal('project') },
+    { label: 'Projects…', action: () => setImporting('projects') },
+    { label: 'Import repository…', action: () => setImporting('folder') },
     { label: 'Import from Figma…', action: () => setModal('figma') },
     project ? '-' : null,
     project && git?.isRepo ? { label: `Get latest${git.behind ? ` (${git.behind} new)` : ''}`, disabled: !git.remote, action: () => void gitAction('/api/git/latest', {}) } : null,
     project && git?.isRepo ? { label: 'Save version…', action: () => setModal('save') } : null,
     project && git?.isRepo ? { label: 'Show version history', action: () => setLeft('versions') } : null,
+    project && git?.isRepo ? { label: 'Branches and pull requests', action: () => setLeft('branches') } : null,
     project ? { label: 'Share for review…', disabled: !git?.remote, action: () => setModal('share') } : null,
     project ? '-' : null,
     project ? { label: 'Run full app', action: () => void runPreview().catch((e: Error) => setToast({ text: e.message })) } : null,
@@ -477,7 +485,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   };
   const share = () => {
     if (project && git?.remote) setModal('share');
-    else setToast({ text: project ? 'This project has no GitHub remote yet, so there is nowhere to share it. Save a version to keep it.' : 'Share for review works on a project in a git repo. Open one from the main menu (File → Open project…).' });
+    else setToast({ text: project ? 'This project has no GitHub remote yet, so there is nowhere to share it. Save a version to keep it.' : 'Share for review works on a project in a git repo. Import one from the main menu (File → Import repository…).' });
   };
   const navItem = (tab: LeftTab, label: string, icon: React.ReactNode, key?: string, badge?: number) => (
     <button className={`nav-btn ${left === tab && !minimized ? 'on' : ''}`} title={key ? `${label} (${key})` : label} aria-label={label} aria-pressed={left === tab} onClick={() => { setMinimized(false); setLeft(tab); }}>
@@ -499,6 +507,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           {navItem('assets', 'Assets', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l2.2 2.2L8 6.2 5.8 4zM8 9.8l2.2 2.2L8 14.2 5.8 12zM4 5.8l2.2 2.2L4 10.2 1.8 8zM12 5.8l2.2 2.2-2.2 2.2L9.8 8z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥2')}
           {navItem('chat', 'Claude', <Spark size={15} />)}
           {navItem('comments', 'Comments', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 0 0-4.8 8.2L2.5 13.5l2.9-.7A5.5 5.5 0 1 0 8 2.5z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, 'Shift C', openComments)}
+          {project && git?.isRepo && navItem('branches', 'Branches', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="4.5" cy="12.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="11.5" cy="5.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M4.5 5.1v5.8M11.5 7.1c0 2.4-3 2.2-6.2 4" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>, undefined, sync.pending().length || undefined)}
           {project && navItem('versions', 'Version history', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5M8 5v3l2 1.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" /></svg>)}
           <span className="grow" />
           <UpdatePill />
@@ -543,7 +552,13 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
                   onScan={async () => {
                     await api<ProjectInfo>('/api/components/scan', { project: project?.path });
                   }}
-                  onAddProject={() => setModal('project')}
+                  onAddProject={() => setImporting('folder')}
+                  onPlaceAll={async () => {
+                    if (!project) return;
+                    const r = await host.placeComponents(project.path, project.components);
+                    setLeft('file');
+                    setToast({ text: r.placed ? `Put ${r.placed} components on the Components page.` : 'Every component is already on the Components page.' });
+                  }}
                   onAgentSetup={() => { setChatView('chat'); setLeft('chat'); }}
                 />
               </details>
@@ -575,6 +590,19 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
               onAddComment={() => editor.setTool('comment')}
               onOpenUrl={(url) => (window.designerNative ? window.designerNative.openExternal(url) : window.open(url, '_blank', 'noopener'))}
             />
+          </div>
+          <div className={`pane ${left === 'branches' ? '' : 'hidden'}`}>
+            {left === 'branches' && (
+              <BranchesPanel
+                project={project?.path}
+                sync={sync}
+                onReviewChanges={openSync}
+                onPullRequest={() => setModal('share')}
+                onToast={setToast}
+                flushCanvas={host.flush}
+                afterSwitch={async () => { await refreshProject(); await host.load(); }}
+              />
+            )}
           </div>
           <div className={`pane ${left === 'versions' ? '' : 'hidden'}`}>
             {left === 'versions' && <VersionsPanel project={project?.path} onToast={setToast} onAsk={(p) => ask(p, false)} flushCanvas={host.flush} team={team} />}
@@ -611,6 +639,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           <div className={`pane ${side === 'figma' ? '' : 'hidden'}`}>
             <Adopt el={host.propsEl} className="props-slot" />
             <div className="props-extra">
+              <ComponentProperties editor={editor} pending={sync.pending().length} onVariant={(id) => void host.addVariant(id)} onSend={() => { setLeft('branches'); openSync(); }} />
               <RenderedStyles editor={editor} />
               {project && <LayerTokens editor={editor} onOpenTokens={openTokens} />}
             </div>
@@ -648,34 +677,41 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
             ) : hasSelection ? (
               codePanel
             ) : (
-              <div className="empty">Select a layer to inspect it as code. Open a project (main menu → File) to see its variables and what changed.</div>
+              <div className="empty">Select a layer to inspect it as code. Import a repository (main menu → File) to see its variables and what changed.</div>
             )}
           </div>
         </aside>
       </div>
 
-      {modal === 'project' && (
-        <div className="modal-back" onClick={() => setModal(null)}>
-          <div onClick={(e) => e.stopPropagation()}>
-            <ProjectPicker
-              home={status.home}
-              current={project?.path}
-              onDemo={status.demo ? async () => {
-                await host.flush();
-                await api<ProjectInfo>('/api/demo', { setup: false });
-                setLeft('assets');
-                setModal(null);
-              } : undefined}
-              onCancel={() => setModal(null)}
-              onOpen={async (path) => {
-                await host.flush();
-                await api<ProjectInfo>('/api/project', { path, setup: false });
-                setLeft('assets');
-                setModal(null);
-              }}
-            />
-          </div>
-        </div>
+      {importing && (
+        <ImportRepository
+          home={status.home}
+          project={project}
+          start={importing}
+          demo={status.demo ? async () => {
+            await host.flush();
+            await api<ProjectInfo>('/api/demo', { setup: false });
+            setLeft('assets');
+            setImporting(undefined);
+          } : undefined}
+          onClose={() => setImporting(undefined)}
+          onOpen={async (path, rescan) => {
+            if (path !== project?.path) await host.flush();
+            const info = await api<ProjectInfo>('/api/project', { path, setup: false, rescan });
+            // Progress and the component list live in Assets, also after the dialog is closed.
+            setLeft('assets');
+            return info;
+          }}
+          onPlace={async (components) => {
+            const target = project?.path;
+            if (!target) return;
+            // The canvas of a newly opened project loads first; wait for it before placing.
+            for (let i = 0; i < 100 && openingRef.current; i++) await new Promise((r) => setTimeout(r, 100));
+            const r = await host.placeComponents(target, components);
+            setLeft('file');
+            setToast({ text: r.placed ? `Put ${r.placed} components on the Components page. Select one to edit its props.` : 'These components are already on the Components page.' });
+          }}
+        />
       )}
       {modal === 'save' && (
         <TextModal

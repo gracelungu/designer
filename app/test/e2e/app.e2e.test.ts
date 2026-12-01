@@ -61,7 +61,8 @@ describe('first open', () => {
   });
 
   it('opens a copy of the demo with its components', async () => {
-    await fileMenu(page, 'Open project…');
+    await fileMenu(page, 'Projects…');
+    await page.getByRole('dialog', { name: 'Projects' }).getByRole('button', { name: 'Import repository' }).waitFor();
     await page.getByRole('button', { name: 'Open the demo project' }).click();
     await page.locator('.file-name-text', { hasText: 'Lumen demo' }).waitFor();
     expect(existsSync(join(workspace, 'Lumen demo', 'src', 'tokens.css'))).toBe(true);
@@ -176,9 +177,10 @@ describe('versions', () => {
   });
 
   it('opens the demo again from Add a project', async () => {
-    await fileMenu(page, 'Open another project…');
+    await fileMenu(page, 'Projects…');
+    await page.getByRole('list', { name: 'Recent projects' }).getByText('Lumen demo', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Open the demo project' }).click();
-    await page.locator('.modal.picker').waitFor({ state: 'detached' });
+    await page.locator('.import-repo').waitFor({ state: 'detached' });
     await page.locator('.file-name-text', { hasText: 'Lumen demo' }).waitFor();
   });
 });
@@ -315,8 +317,9 @@ describe('without Claude Code', () => {
         } });
       });
       await p.evaluate((path) => localStorage.setItem('test-project', path), dir);
-      await fileMenu(p, 'Open project…');
+      await fileMenu(p, 'Import repository…');
       await p.getByRole('button', { name: 'Choose folder…' }).click();
+      await p.getByRole('button', { name: 'Pick them myself later' }).click();
       await p.getByRole('textbox', { name: 'Search components' }).fill('badge.html');
       await p.getByRole('heading', { name: 'Primitives' }).waitFor();
       expect(await p.getByRole('region', { name: 'Primitives' }).getByText('components/Primitives/Badge.html', { exact: true }).count()).toBe(0);
@@ -385,14 +388,16 @@ describe('isolated source previews', () => {
     try {
       p = await openPage(server.url);
       await p.locator('.navbar').waitFor();
-      await fileMenu(p, 'Open project…');
+      await fileMenu(p, 'Import repository…');
       await p.getByText('Enter a folder path', { exact: true }).click();
       await p.getByRole('textbox', { name: 'Project folder path' }).fill(project);
       await p.getByRole('button', { name: 'Open path' }).click();
-      await p.getByText('Reading package.json', { exact: true }).waitFor();
-      await p.locator('.scan-steps [aria-current="step"]').filter({ hasText: 'Prepare component previews' }).waitFor({ timeout: 5000 });
+      const dialog = p.getByRole('dialog', { name: 'Import repository' });
+      await dialog.getByText('Reading package.json', { exact: true }).waitFor();
+      await dialog.locator('.scan-steps [aria-current="step"]').filter({ hasText: 'Prepare component previews' }).waitFor({ timeout: 5000 });
+      await dialog.getByRole('button', { name: 'Finish in the background' }).click();
       writeFileSync(gate, '');
-      await p.getByRole('button', { name: /2 components.*Scan complete/ }).click();
+      await p.getByRole('button', { name: /2 components.*Relay ready/ }).click();
       await p.getByText('Check the catalog', { exact: true }).waitFor();
       await p.getByRole('heading', { name: 'Forms' }).waitFor();
       await p.getByRole('button', { name: 'SubmitButton', exact: true }).click();
@@ -420,7 +425,8 @@ describe('isolated source previews', () => {
       await p.getByRole('button', { name: 'SubmitButton', exact: true }).waitFor();
       delete process.env.FAKE_CLAUDE_CATALOG_ERROR;
       await p.getByRole('button', { name: 'Rescan', exact: true }).click();
-      await p.getByRole('button', { name: /2 components.*Scan complete/ }).waitFor();
+      await p.getByRole('button', { name: /2 components.*Relay ready/ }).waitFor();
+      expect(JSON.parse(readFileSync(join(project, '.designer', 'components.json'), 'utf8')).components[0].name).toBe('Metrics');
     } finally {
       delete process.env.FAKE_CLAUDE_CATALOG_ERROR;
       delete process.env.FAKE_CLAUDE_CATALOG_GATE;

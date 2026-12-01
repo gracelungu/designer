@@ -8,6 +8,8 @@ export interface Settings {
   onboardedAt?: string;
   /** How they chose to start: the demo, their own project, or a blank canvas. */
   startedWith?: 'demo' | 'project' | 'blank';
+  /** Projects opened before, newest first, for the Projects list. */
+  recentProjects?: { path: string; name: string; openedAt: number }[];
 }
 
 export const settingsFile = (workspace: string) => join(workspace, '.designer', 'settings.json');

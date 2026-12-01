@@ -14,9 +14,10 @@ import { addSourceComponent, DevProcess, diffFor, findRunningStorybook, getLates
 import { PreviewProxies } from './proxy.js';
 import { describeSetup, ProjectRunner } from './runner.js';
 import { planProject } from './setup.js';
-import { ComponentCatalog } from './componentCatalog.js';
+import { ComponentCatalog, relayFile } from './componentCatalog.js';
+import { listBranches } from './branches.js';
 import { ComponentPreviews } from './componentPreview.js';
-import { componentKey, type ProjectInfo } from '../shared/protocol.js';
+import { componentKey, type ProjectInfo, type RecentProject } from '../shared/protocol.js';
 import { handleMcp, serveMcp, SYSTEM_PROMPT, type ToolHost } from './mcp.js';
 import { FigmaClient, figmaStatus, parseOutline } from './figma.js';
 import { FigmaBridge } from './figmaBridge.js';
@@ -205,7 +206,22 @@ export async function startServer(opts: ServerOptions = {}) {
     });
   }
 
-  async function openProject(path: string, byClaude = false, autoRun = opts.autoSetup === true) {
+  async function rememberProject(path: string, name: string) {
+    const settings = await readSettings(workspace);
+    const recent = [{ path, name, openedAt: Date.now() }, ...(settings.recentProjects ?? []).filter((r) => r.path !== path)].slice(0, 12);
+    await writeSettings(workspace, { recentProjects: recent }).catch(() => undefined);
+  }
+
+  async function recentProjects(): Promise<RecentProject[]> {
+    const list = (await readSettings(workspace)).recentProjects ?? [];
+    const out = await Promise.all(list.map(async (r) => {
+      if (!(await stat(r.path).then((s) => s.isDirectory(), () => false))) return undefined;
+      return { ...r, relay: existsSync(relayFile(r.path)) };
+    }));
+    return out.filter((r): r is RecentProject => !!r);
+  }
+
+  async function openProject(path: string, byClaude = false, autoRun = opts.autoSetup === true, rescan = false) {
     if (!path.trim()) throw new HttpError(400, 'Choose a project folder.');
     const p = await realpath(resolve(path)).catch(() => resolve(path));
     if (!(await stat(p).then((s) => s.isDirectory(), () => false))) throw new HttpError(400, `${p} is not a folder`);
@@ -222,14 +238,16 @@ export async function startServer(opts: ServerOptions = {}) {
       if (session && session.cwd !== p && !byClaude) session.note(`The user opened the project at ${p}. Work in that folder from now on (use absolute paths, and cd there before running commands).`);
     }
     const generation = projectGeneration;
-    const [info] = await Promise.all([projectInfo(p), isNew ? catalog.open(p) : undefined]);
+    const [info, relay] = await Promise.all([projectInfo(p), isNew ? catalog.open(p) : undefined]);
     if (generation !== projectGeneration) throw new HttpError(409, 'Another project has opened.');
     activeCatalog = info;
     broadcast({ type: 'project', project: catalog.merge(info) });
     if (isNew) {
       broadcast({ type: 'setup', setup: null });
-      scanCatalog(info);
-    }
+      // A repo with a component relay opens straight away; Claude only prepares one the first time (or on Rescan).
+      if (!relay || rescan) scanCatalog(info);
+      void rememberProject(info.path, info.name);
+    } else if (rescan) scanCatalog(info);
     // Explicit CLI setup and existing app preview integrations still use the app runner.
     if (autoRun && (isNew || setup.state?.status === 'failed')) void autoSetup(p);
     void addAzureServer();
@@ -401,7 +419,9 @@ export async function startServer(opts: ServerOptions = {}) {
       return claude;
     },
     'GET /api/fs': async (_b, url) => listDir(resolve(url.searchParams.get('path') || homedir())),
-    'POST /api/project': async (body) => openProject(String(body.path ?? ''), false, typeof body.setup === 'boolean' ? body.setup : undefined),
+    'POST /api/project': async (body) => openProject(String(body.path ?? ''), false, typeof body.setup === 'boolean' ? body.setup : undefined, body.rescan === true),
+    'GET /api/projects/recent': async () => recentProjects(),
+    'GET /api/branches': async () => listBranches(requireProject(), { gh: opts.gh }),
     'POST /api/project/close': async () => {
       projectGeneration++;
       catalog.close();

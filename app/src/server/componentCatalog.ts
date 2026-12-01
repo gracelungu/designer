@@ -184,6 +184,39 @@ async function analyze(project: ProjectInfo, claudePath: string, model: string |
   }
 }
 
+/**
+ * The component relay: how each of the repo's components mounts on the canvas, prepared once by Claude and
+ * saved in the repo, so the next open (and every teammate who pulls) renders components without a new scan.
+ */
+export const relayFile = (project: string) => join(project, '.designer', 'components.json');
+
+export async function readRelay(project: string): Promise<{ raw: unknown; updatedAt?: number } | undefined> {
+  const raw = await readFile(relayFile(project), 'utf8').then((text) => JSON.parse(text) as unknown).catch(() => undefined);
+  const value = asObject(raw);
+  if (!Array.isArray(value.components)) return undefined;
+  return { raw: value, updatedAt: typeof value.updatedAt === 'string' ? Date.parse(value.updatedAt) || undefined : undefined };
+}
+
+async function writeRelay(project: string, raw: unknown) {
+  const value = asObject(raw);
+  const relay = {
+    $comment: 'Designer component relay: how each component mounts on the canvas. Prepared by Claude Code; rescan in Designer to refresh it.',
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    components: Array.isArray(value.components) ? value.components : [],
+  };
+  const path = relayFile(project);
+  const temp = path + '.' + randomUUID();
+  await mkdir(join(project, '.designer'), { recursive: true });
+  try {
+    await writeFile(temp, JSON.stringify(relay, null, 2) + '\n');
+    await rename(temp, path);
+  } finally {
+    await rm(temp, { force: true }).catch(() => undefined);
+  }
+  return Date.parse(relay.updatedAt);
+}
+
 export class ComponentCatalog {
   private status: ComponentCatalogStatus = { state: 'local' };
   private recipes = new Map<string, Recipe>();
@@ -204,11 +237,21 @@ export class ComponentCatalog {
     this.status = { state: 'local' };
   }
 
+  /** Loads the repo's component relay (or Designer's older private cache). True when the relay was there. */
   async open(project: string) {
     this.close();
     this.project = project;
+    const relay = await readRelay(project);
+    const fromRelay = relay && await parseCatalog(project, relay.raw).catch(() => undefined);
+    if (this.project !== project) return false;
+    if (fromRelay) {
+      this.recipes = fromRelay;
+      this.status = { state: 'ready', step: 'validate', relay: true, updatedAt: relay.updatedAt };
+      return true;
+    }
     const cached = await readFile(this.cache(project), 'utf8').then(JSON.parse).then((raw) => parseCatalog(project, raw)).catch(() => undefined);
     if (this.project === project && cached) this.recipes = cached;
+    return false;
   }
 
   merge(project: ProjectInfo): ProjectInfo {
@@ -250,18 +293,14 @@ export class ComponentCatalog {
       const recipes = await parseCatalog(project.path, raw);
       if (this.job !== job) return;
       this.recipes = recipes;
-      this.status = { state: 'ready', step: 'validate' };
-      const path = this.cache(project.path);
-      const temp = path + '.' + randomUUID();
+      let updatedAt: number | undefined;
       try {
-        await mkdir(join(this.workspace, 'component-catalogs'), { recursive: true });
-        await writeFile(temp, JSON.stringify(raw), { mode: 0o600 });
-        if (this.job === job) await rename(temp, path);
+        updatedAt = await writeRelay(project.path, raw);
       } catch {
-        // The live catalog is usable even when the cache directory is read-only.
-      } finally {
-        await rm(temp, { force: true }).catch(() => undefined);
+        // A read-only checkout still gets a working catalog for this session.
       }
+      if (this.job !== job) return;
+      this.status = { state: 'ready', step: 'validate', relay: updatedAt !== undefined, updatedAt };
     } catch (e) {
       this.status = this.job === job ? { state: 'failed', step: this.status.step, detail: (e as Error).message } : this.status;
     } finally {

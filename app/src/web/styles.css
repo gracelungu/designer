@@ -713,3 +713,71 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
   .fig-side { display: none; }
   .fig-pages { width: 120px; }
 }
+
+/* Projects and Import repository */
+.modal.import-repo { width: 600px; }
+.import-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.import-head h3 { margin: 0; }
+.import-repo .project-scan { margin: 8px 0; }
+.import-repo .picker.embedded .folder-list { max-height: 220px; }
+.import-repo code { background: var(--bg-2); padding: 1px 4px; border-radius: 4px; }
+.import-empty { display: grid; gap: 4px; width: 100%; padding: 22px; border: 1px dashed var(--line); border-radius: 10px; background: none; text-align: center; color: var(--muted); }
+.import-empty strong { color: var(--text); }
+.recent-projects { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.recent-projects button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.recent-projects button:hover:not(:disabled), .recent-projects button[aria-current] { background: var(--bg-2); }
+.recent-icon { flex: none; width: 32px; height: 32px; border-radius: 7px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+.recent-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.recent-text .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta { flex: none; display: grid; justify-items: end; gap: 3px; font-size: 11px; }
+.relay-pill { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.import-steps { list-style: none; margin: 4px 0 14px; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.import-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 14px; background: var(--bg-2); color: var(--muted); font-size: 11.5px; }
+.import-steps li.on { color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--primary); }
+.import-steps li.done { color: var(--text); }
+.import-step-num { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font-size: 10.5px; font-weight: 600; }
+.import-steps li.on .import-step-num, .import-steps li.done .import-step-num { background: var(--primary); color: var(--on-primary); }
+.relay-note { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.relay-note .btn { margin-left: auto; }
+.place-groups { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; max-height: 260px; overflow: auto; }
+.place-groups li + li { border-top: 1px solid var(--line); }
+.place-groups label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; }
+.place-groups input { accent-color: var(--primary); }
+.place-groups .faint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-count { flex: none; min-width: 22px; padding: 1px 6px; border-radius: 10px; background: var(--bg-2); text-align: center; font-size: 11px; }
+.components-empty { display: grid; gap: 8px; justify-items: start; }
+.components-empty p { margin: 0; }
+
+/* Component properties in the Design panel */
+.component-props { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.component-props .code-glyph { margin-right: 4px; }
+.cprop-file { padding: 0 12px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cprop-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+
+/* Branches */
+.branches-panel { padding-bottom: 16px; }
+.branch-current { margin: 8px 12px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; }
+.branch-current-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.branch-current-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch-icon { flex: none; color: var(--muted); }
+.branch-row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.branch-new { padding: 6px 0 0; }
+.send-steps { list-style: none; margin: 4px 12px 8px; padding: 0; display: grid; gap: 8px; }
+.send-steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 9px; border-radius: 8px; background: var(--bg-2); line-height: 1.45; }
+.send-steps li > div { display: grid; gap: 3px; justify-items: start; }
+.send-steps li.faint { opacity: 0.7; }
+.send-steps .btn { margin-top: 4px; }
+.send-num { width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+.branch-list-head { display: flex; align-items: baseline; justify-content: space-between; padding-right: 12px; }
+.branch-list { list-style: none; margin: 0; padding: 4px 0 0; }
+.branch-item { padding: 8px 12px; border-top: 1px solid var(--line); display: grid; gap: 3px; }
+.branch-item-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.branch-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.branch-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
+.branch-tag { flex: none; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); font-size: 10.5px; }
+.pr-badge { flex: none; margin-left: auto; padding: 1px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 600; text-decoration: none; white-space: nowrap; border: 1px solid var(--primary); color: var(--text); }
+.pr-badge.open { background: var(--primary); color: var(--on-primary); }
+.pr-badge.draft { border-style: dashed; }
+.pr-badge.merged { background: var(--bg-2); border-color: var(--line); }
+.pr-badge.closed { border-color: var(--line); color: var(--muted); text-decoration: line-through; }
