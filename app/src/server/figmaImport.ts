@@ -2,9 +2,9 @@
  * The routes behind Import from Figma's browser: teams → projects → files → pages → frames, from
  * two sources, and the import itself (Figma JSON → canvas layers, no Claude round trip needed).
  *
- *  - The Designer Bridge plugin, for the file open in Figma: free, no limits, every plan.
+ *  - Designer Bridge, a plugin for Figma, for the file the person has open in Figma.
  *  - A Figma account (personal access token), for files that aren't open: teams and projects are
- *    cheap to list; opening a file or importing spends Figma's scarcer "Tier 1" reads.
+ *    listed on request; opening a file or importing uses Figma's API within its rate limits.
  */
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -13,8 +13,8 @@ import { HttpError } from './http.js';
 import { convertFigmaNodes, imageRefs, vectorIds, type ConvertAssets, type FigmaRestNode } from '../shared/figmaConvert.js';
 import { parseFigmaLink, type FigmaLink } from '../shared/figmaLinks.js';
 import type { CanvasOp } from '../shared/protocol.js';
-import type { BridgePage, FigmaBridge } from './figmaBridge.js';
-import { FigmaApiError, FigmaRest, readAccount, writeAccount } from './figmaRest.js';
+import { loadPairCode, type BridgePage, type FigmaBridge } from './figmaBridge.js';
+import { clearFigmaData, FigmaApiError, FigmaRest, readAccount, writeAccount } from './figmaRest.js';
 
 type Route = (body: Record<string, unknown>, url: URL) => Promise<unknown>;
 
@@ -47,7 +47,7 @@ export function figmaImportRoutes(d: FigmaImportDeps): Record<string, Route> {
 
   async function accountView() {
     const a = await readAccount(d.workspace);
-    return { connected: !!a.token, user: a.user, teams: a.teams, used: rest?.client.used };
+    return { connected: !!a.token, user: a.user, teams: a.teams, used: rest?.client.used, tokenStore: a.tokenStore };
   }
 
   const bridgeHas = (key?: string) => {
@@ -72,7 +72,13 @@ export function figmaImportRoutes(d: FigmaImportDeps): Record<string, Route> {
     /** Where the plugin's manifest is, for Figma's "Import plugin from manifest…". */
     'GET /api/figma/plugin': async () => ({ manifest: pluginManifest(), port: d.bridge.port }),
 
-    'GET /api/figma/sources': async () => ({ bridge: d.bridge.status(), account: await accountView() }),
+    'GET /api/figma/sources': async () => ({ bridge: d.bridge.status(), pairCode: d.bridge.pairCode, account: await accountView() }),
+
+    /** A new pairing code, which disconnects any plugin paired with the old one. */
+    'POST /api/figma/pair/reset': async () => {
+      d.bridge.repair(await loadPairCode(d.workspace, true));
+      return { pairCode: d.bridge.pairCode };
+    },
 
     'POST /api/figma/account': wrap(async (body) => {
       const token = String(body.token ?? '').trim();
@@ -84,6 +90,13 @@ export function figmaImportRoutes(d: FigmaImportDeps): Record<string, Route> {
       rest = { token, client: probe };
       return accountView();
     }),
+
+    /** Deletes the token, the account, remembered teams and every cached answer from Figma. */
+    'POST /api/figma/clear': async () => {
+      await clearFigmaData(d.workspace);
+      rest = undefined;
+      return accountView();
+    },
 
     'POST /api/figma/account/remove': async () => {
       const a = await readAccount(d.workspace);

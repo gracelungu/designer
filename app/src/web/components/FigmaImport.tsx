@@ -37,7 +37,9 @@ interface Account {
   user?: { handle: string; email?: string; img_url?: string };
   teams: Team[];
   used?: { tier1: number; tier2: number };
+  tokenStore?: 'keychain' | 'secret-service' | 'safe-storage' | 'file';
 }
+const STORE: Record<string, string> = { keychain: 'in the macOS Keychain', 'secret-service': "in your system's keyring", 'safe-storage': 'encrypted by the operating system', file: 'in a file only you can read' };
 interface Folder {
   id: string;
   name: string;
@@ -122,13 +124,14 @@ function ago(iso?: string) {
  * frames) that brings the picked frames onto the canvas as editable layers.
  *
  * Sources, most capable first:
- *  - the Designer Bridge plugin, for the file open in Figma (no limits, every plan);
+ *  - Designer Bridge (a plugin for Figma), for the file the person has open in Figma;
  *  - a Figma account token, for every file in a team (listing is cheap, opening a file and
- *    importing use Figma's monthly/minute "Tier 1" allowance);
+ *    importing call Figma's API, within its rate limits);
  *  - Figma's desktop MCP server, which only sees the current selection (Claude does the import).
  */
 export function FigmaImport({ onClose, sessionRunning, onImported }: { onClose: () => void; sessionRunning: boolean; onImported?: (text: string) => void }) {
   const [bridge, setBridge] = useState<BridgeState>();
+  const [pairCode, setPairCode] = useState('');
   const [account, setAccount] = useState<Account>();
   const [view, setView] = useState<View>({ kind: 'open' });
   const [error, setError] = useState('');
@@ -138,9 +141,10 @@ export function FigmaImport({ onClose, sessionRunning, onImported }: { onClose: 
   const [importing, setImporting] = useState(false);
 
   const refresh = useCallback(async () => {
-    const r = await api<{ bridge: BridgeState; account: Account }>('/api/figma/sources').catch(() => undefined);
+    const r = await api<{ bridge: BridgeState; account: Account; pairCode: string }>('/api/figma/sources').catch(() => undefined);
     if (r) {
       setBridge(r.bridge);
+      setPairCode(r.pairCode);
       setAccount(r.account);
     }
     return r;
@@ -272,7 +276,7 @@ export function FigmaImport({ onClose, sessionRunning, onImported }: { onClose: 
           <nav className="fig-side">
             <div className="fig-side-label">Open in Figma</div>
             <SideItem active={view.kind === 'open' || view.kind === 'plugin-setup'} onClick={() => setView({ kind: bridge?.connected ? 'open' : 'plugin-setup' })} dot={bridge?.connected ? 'on' : 'off'}>
-              {bridge?.connected ? (bridge.file?.name ?? 'Open file') : 'Figma plugin'}
+              {bridge?.connected ? (bridge.file?.name ?? 'Open file') : 'Designer Bridge'}
             </SideItem>
             <SideItem active={view.kind === 'desktop'} onClick={() => setView({ kind: 'desktop' })} dot="none">
               Desktop selection (MCP)
@@ -324,9 +328,9 @@ export function FigmaImport({ onClose, sessionRunning, onImported }: { onClose: 
                   onPickMany={chooseMany}
                 />
               ) : (
-                <PluginSetup bridge={bridge} />
+                <PluginSetup bridge={bridge} pairCode={pairCode} onNewCode={setPairCode} />
               ))}
-            {view.kind === 'plugin-setup' && (bridge?.connected ? <FileView source="bridge" file={{ key: bridge.file?.key ?? 'open', name: bridge.file?.name ?? 'Open file' }} bridge={bridge} picked={picked} onPick={choose} onPickMany={chooseMany} /> : <PluginSetup bridge={bridge} />)}
+            {view.kind === 'plugin-setup' && (bridge?.connected ? <FileView source="bridge" file={{ key: bridge.file?.key ?? 'open', name: bridge.file?.name ?? 'Open file' }} bridge={bridge} picked={picked} onPick={choose} onPickMany={chooseMany} /> : <PluginSetup bridge={bridge} pairCode={pairCode} onNewCode={setPairCode} />)}
             {view.kind === 'desktop' && <DesktopSelection sessionRunning={sessionRunning} onClose={onClose} />}
             {view.kind === 'account' && <AccountView account={account} onChange={(a) => (setAccount(a), a.connected && !a.teams.length && setView({ kind: 'add-team' }))} />}
             {view.kind === 'add-team' && <AddTeam onAdded={(t) => (void refresh(), setView({ kind: 'team', team: t }))} />}
@@ -701,23 +705,28 @@ function AccountView({ account, onChange }: { account?: Account; onChange: (a: A
       <div className="fig-panel">
         <h4>Connected as @{account.user?.handle}</h4>
         <p>
-          Designer lists your teams' projects and files with this account. Opening a file and importing use Figma's API allowance, which depends on your plan and seat: about 10–20 reads a minute on a paid Full or Dev seat, and only around 20 a month on the free plan or a View/Collab seat. Files open in Figma with the
-          plugin don't use it at all.
+          Designer lists your teams' projects and files with this account, and reads a file only when you open it or import from it. Figma's API has rate limits that depend on your plan and seat; when one is reached, Designer stops and tells you how long Figma asks you to wait.
         </p>
         {account.used && (
           <p className="faint">
             This session: {account.used.tier1} file reads, {account.used.tier2} listings.
           </p>
         )}
-        <button className="btn" onClick={() => void api<Account>('/api/figma/account/remove', {}).then(onChange)}>
-          Disconnect
-        </button>
+        <p className="faint">Your token is kept {STORE[account.tokenStore ?? 'file']}.</p>
+        <div className="fig-row">
+          <button className="btn" onClick={() => void api<Account>('/api/figma/account/remove', {}).then(onChange)}>
+            Disconnect
+          </button>
+          <button className="btn" onClick={() => void api<Account>('/api/figma/clear', {}).then(onChange)} title="Deletes the token, remembered teams and everything Designer cached from Figma">
+            Clear Figma data
+          </button>
+        </div>
       </div>
     );
   return (
     <div className="fig-panel">
       <h4>Connect a Figma account</h4>
-      <p>Browse every team, project and file without opening them in Figma. The token stays on this computer.</p>
+      <p>Browse your teams' projects and files without opening them in Figma. The token stays on this computer, in your system keychain where there is one.</p>
       <ol>
         <li>
           In Figma, open <b>Settings → Security → Personal access tokens</b> and choose <b>Generate new token</b>.
@@ -740,22 +749,22 @@ function AccountView({ account, onChange }: { account?: Account; onChange: (a: A
         </button>
       </form>
       {error && <p className="figma-error">{error}</p>}
-      <p className="faint">On the free plan Figma allows only a few file reads a month over its API. The Designer Bridge plugin has no such limit.</p>
+      <p className="faint">Figma's API has rate limits that depend on your plan and seat. Designer only calls it when you open a file or import, and caches what it reads.</p>
     </div>
   );
 }
 
 // ---------- Plugin setup ----------
 
-function PluginSetup({ bridge }: { bridge?: BridgeState }) {
+function PluginSetup({ bridge, pairCode, onNewCode }: { bridge?: BridgeState; pairCode: string; onNewCode: (c: string) => void }) {
   const [manifest, setManifest] = useState<string | null>();
   useEffect(() => {
     void api<{ manifest: string | null }>('/api/figma/plugin').then((r) => setManifest(r.manifest), () => setManifest(null));
   }, []);
   return (
     <div className="fig-panel">
-      <h4>Connect the Designer Bridge plugin</h4>
-      <p>The plugin hands Designer the file you have open in Figma: every page, frame and component, with previews. It works on every Figma plan with no API limits, in the desktop app and the browser.</p>
+      <h4>Connect Designer Bridge for Figma</h4>
+      <p>Designer Bridge is a plugin for Figma that lets you import the file you have open in Figma: every page, frame and component, with previews. It works in the desktop app and the browser.</p>
       <ol>
         <li>
           In the <b>Figma desktop app</b>, open any design file, then <b>Plugins → Development → Import plugin from manifest…</b>
@@ -773,6 +782,17 @@ function PluginSetup({ bridge }: { bridge?: BridgeState }) {
         </li>
         <li>
           Run it: <b>Plugins → Development → Designer Bridge</b>. You only import it once; after that it's in your plugins list, in the browser too.
+        </li>
+        <li>
+          Type this pairing code in it, once. Only a plugin with the code can talk to Designer.
+          <div className="fig-pair">
+            <span className="fig-pair-code" aria-label="Pairing code">
+              {pairCode}
+            </span>
+            <button className="link-btn" onClick={() => void api<{ pairCode: string }>('/api/figma/pair/reset', {}).then((r) => onNewCode(r.pairCode))} title="Makes a new code; the plugin will ask for it again">
+              New code
+            </button>
+          </div>
         </li>
       </ol>
       <div className="figma-status">
@@ -810,7 +830,7 @@ function DesktopSelection({ sessionRunning, onClose }: { sessionRunning: boolean
     <div className="fig-panel">
       <h4>Figma desktop selection</h4>
       <p>
-        Figma's desktop MCP server shows what's selected in the desktop app, and Claude reads and rebuilds it. Each read counts toward Figma's MCP allowance (on the free plan, a few calls a month), so for whole pages use the plugin.
+        Figma's desktop MCP server shows what's selected in the desktop app, and Claude reads and rebuilds it. Each read counts toward Figma's MCP rate limits for your plan.
       </p>
       <div className={`figma-status ${status?.state ?? ''}`}>
         <span className={`fig-dot ${status?.state === 'connected' ? 'on' : 'off'}`} />

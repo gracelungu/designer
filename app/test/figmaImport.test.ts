@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,6 +8,9 @@ import { FigmaBridge } from '../src/server/figmaBridge';
 import { FigmaRest, readAccount } from '../src/server/figmaRest';
 import { startServer } from '../src/server/index';
 import { CHECKOUT_FRAME, fakeFigmaRest } from './fixtures/fakeFigmaRest';
+
+// Keep the test token in a file, not this machine's keychain.
+process.env.DESIGNER_SECRET_STORE = 'file';
 
 const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), 'designer-figma-')));
 
@@ -83,11 +86,39 @@ describe('Figma REST client', () => {
     }
   });
 
+  it('reads a file again once its cached outline is a week old', async () => {
+    const f = await fakeFigmaRest();
+    try {
+      const ws = tmp();
+      const c = new FigmaRest('figd_test', ws, f.url);
+      await c.outline('FILE1');
+      await c.outline('FILE1');
+      expect(f.calls.filter((x) => x.startsWith('/v1/files/FILE1?')).length).toBe(1);
+      const dir = join(ws, '.designer', 'figma-cache');
+      const old = (Date.now() - 8 * 86400000) / 1000;
+      for (const name of readdirSync(dir)) utimesSync(join(dir, name), old, old);
+      await c.outline('FILE1');
+      expect(f.calls.filter((x) => x.startsWith('/v1/files/FILE1?')).length).toBe(2);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it('moves a token saved by an earlier version out of the account file', async () => {
+    const ws = tmp();
+    mkdirSync(join(ws, '.designer'), { recursive: true });
+    writeFileSync(join(ws, '.designer', 'figma-account.json'), JSON.stringify({ token: 'figd_old', teams: [{ id: '1' }] }));
+    expect((await readAccount(ws)).token).toBe('figd_old');
+    const onDisk = JSON.parse(readFileSync(join(ws, '.designer', 'figma-account.json'), 'utf8')) as Record<string, unknown>;
+    expect(onDisk).toEqual({ teams: [{ id: '1' }], tokenStore: 'file' });
+    expect((await readAccount(ws)).token).toBe('figd_old');
+  });
+
   it('turns Figma rate limits into a plain sentence with the wait', async () => {
     const f = await fakeFigmaRest({ limited: true });
     try {
       const c = new FigmaRest('figd_test', tmp(), f.url);
-      await expect(c.outline('FILE1')).rejects.toThrow(/View and Collab seats on the starter plan is used up; it frees up in about 23 days\. Open the file in Figma with the Designer Bridge plugin/);
+      await expect(c.outline('FILE1')).rejects.toThrow(/View and Collab seats on the starter plan is used up; it frees up in about 23 days\. Try again then/);
     } finally {
       await f.close();
     }
@@ -97,33 +128,42 @@ describe('Figma REST client', () => {
 describe('Designer Bridge plugin connection', () => {
   it('passes jobs to the plugin and its answers back, and refuses web pages', async () => {
     const states: boolean[] = [];
-    const b = await new FigmaBridge((s) => states.push(s.connected)).listen(0);
+    const b = await new FigmaBridge((s) => states.push(s.connected), '123456').listen(0);
+    const H = { origin: 'null', 'x-designer-pair': '123456' };
     const base = `http://127.0.0.1:${b.port}`;
     try {
       await expect(b.ask('page', {})).rejects.toThrow(/not running/);
       const web = await fetch(`${base}/bridge/hello`, { method: 'POST', headers: { origin: 'https://evil.example' }, body: '{}' });
       expect(web.status).toBe(403);
-      const hello = await fetch(`${base}/bridge/hello`, { method: 'POST', headers: { origin: 'null', 'content-type': 'application/json' }, body: JSON.stringify({ file: { key: 'K', name: 'Checkout' }, pages: [{ id: '0:1', name: 'Mobile', frames: [] }, { id: '0:2', name: 'Other' }], currentPageId: '0:1', selection: [] }) });
+      // A sandboxed frame without the pairing code gets nothing.
+      expect((await fetch(`${base}/bridge/next?wait=1`, { headers: { origin: 'null' } })).status).toBe(401);
+      expect((await fetch(`${base}/bridge/hello`, { method: 'POST', headers: { origin: 'null', 'x-designer-pair': '654321' }, body: '{}' })).status).toBe(401);
+      expect(b.status().connected).toBe(false);
+      const pre = await fetch(`${base}/bridge/next`, { method: 'OPTIONS', headers: { origin: 'null' } });
+      expect(pre.headers.get('access-control-allow-headers')).toContain('x-designer-pair');
+      const hello = await fetch(`${base}/bridge/hello`, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ file: { key: 'K', name: 'Checkout' }, pages: [{ id: '0:1', name: 'Mobile', frames: [] }, { id: '0:2', name: 'Other' }], currentPageId: '0:1', selection: [] }) });
       expect(hello.headers.get('access-control-allow-private-network')).toBe('true');
       expect(b.status()).toMatchObject({ connected: true, file: { key: 'K', name: 'Checkout' }, currentPageId: '0:1' });
       expect(states.at(-1)).toBe(true);
 
       const answer = b.ask<{ frames: unknown[] }>('page', { pageId: '0:2' });
-      const job = (await (await fetch(`${base}/bridge/next?wait=1`, { headers: { origin: 'null' } })).json()) as { id: string; kind: string; args: unknown };
+      const job = (await (await fetch(`${base}/bridge/next?wait=1`, { headers: H })).json()) as { id: string; kind: string; args: unknown };
       expect(job).toMatchObject({ kind: 'page', args: { pageId: '0:2' } });
-      await fetch(`${base}/bridge/reply`, { method: 'POST', headers: { origin: 'null' }, body: JSON.stringify({ id: job.id, data: { id: '0:2', frames: [{ id: '9:9' }] } }) });
+      await fetch(`${base}/bridge/reply`, { method: 'POST', headers: H, body: JSON.stringify({ id: job.id, data: { id: '0:2', frames: [{ id: '9:9' }] } }) });
       expect(await answer).toEqual({ id: '0:2', frames: [{ id: '9:9' }] });
 
       // A job asked while the plugin is already waiting goes straight to it.
-      const waiting = fetch(`${base}/bridge/next?wait=5`, { headers: { origin: 'null' } }).then((r) => r.json() as Promise<{ id: string }>);
+      const waiting = fetch(`${base}/bridge/next?wait=5`, { headers: H }).then((r) => r.json() as Promise<{ id: string }>);
       await new Promise((r) => setTimeout(r, 50));
       const failing = b.ask('export', { ids: ['1'] }).catch((e: Error) => e.message);
       const j2 = await waiting;
-      await fetch(`${base}/bridge/reply`, { method: 'POST', headers: { origin: 'null' }, body: JSON.stringify({ id: j2.id, error: 'No such node' }) });
+      await fetch(`${base}/bridge/reply`, { method: 'POST', headers: H, body: JSON.stringify({ id: j2.id, error: 'No such node' }) });
       expect(await failing).toBe('No such node');
 
-      await fetch(`${base}/bridge/bye`, { method: 'POST', headers: { origin: 'null' }, body: '{}' });
+      // A new code drops the paired plugin.
+      b.repair('999999');
       expect(b.status().connected).toBe(false);
+      expect((await fetch(`${base}/bridge/next?wait=1`, { headers: H })).status).toBe(401);
     } finally {
       b.close();
     }
@@ -153,7 +193,10 @@ describe('Import from Figma routes', () => {
     expect((await call('/api/figma/teams', { link: 'https://www.figma.com/files/team/799665250929352888/all-folders' })).status).toBe(400);
     expect((await call('/api/figma/account', { token: 'figd_wrong_token_value' })).body.error).toMatch(/refused the token/);
     expect((await call('/api/figma/account', { token: 'figd_test' })).body).toMatchObject({ connected: true, user: { handle: 'grace' } });
-    expect(statSync(join(workspace, '.designer', 'figma-account.json')).mode & 0o077).toBe(0);
+    // The token is not in the account file; here (no keychain) it's in a file only this user can read.
+    expect(readFileSync(join(workspace, '.designer', 'figma-account.json'), 'utf8')).not.toContain('figd_test');
+    expect(statSync(join(workspace, '.designer', 'figma-token.secret')).mode & 0o077).toBe(0);
+    expect((await call('/api/figma/sources')).body).toMatchObject({ account: { tokenStore: 'file' }, pairCode: expect.stringMatching(/^\d{6}$/) });
 
     const team = await call('/api/figma/teams', { link: 'https://www.figma.com/files/team/799665250929352888/folder/5597410' });
     expect(team.body).toMatchObject({ team: { id: '799665250929352888', name: "Grace's team" }, folders: [{ name: 'Project' }, { name: 'Design System' }] });
@@ -171,6 +214,23 @@ describe('Import from Figma routes', () => {
     expect(fake.calls.some((c) => c.startsWith('/v1/files/FILE1/nodes?ids=12%3A34'))).toBe(true);
     expect(fake.calls.some((c) => c.includes('/v1/images/FILE1?ids=12%3A37&format=svg'))).toBe(true);
     expect(fake.calls).toContain('/v1/files/FILE1/images');
+  });
+
+  it('clears the token, teams and cache', async () => {
+    expect(existsSync(join(workspace, '.designer', 'figma-cache'))).toBe(true);
+    expect((await call('/api/figma/clear', {})).body).toMatchObject({ connected: false, teams: [] });
+    expect(existsSync(join(workspace, '.designer', 'figma-cache'))).toBe(false);
+    expect(existsSync(join(workspace, '.designer', 'figma-token.secret'))).toBe(false);
+    expect((await call('/api/figma/folder?id=5597410')).status).toBe(400);
+  });
+
+  it('makes a new pairing code on request', async () => {
+    const before = (await call('/api/figma/sources')).body.pairCode;
+    const after = (await call('/api/figma/pair/reset', {})).body.pairCode;
+    expect(after).toMatch(/^\d{6}$/);
+    expect((await call('/api/figma/sources')).body.pairCode).toBe(after);
+    expect(JSON.parse(readFileSync(join(workspace, '.designer', 'figma-bridge.json'), 'utf8')).pairCode).toBe(after);
+    expect(typeof before).toBe('string');
   });
 
   it('points at the plugin manifest', async () => {

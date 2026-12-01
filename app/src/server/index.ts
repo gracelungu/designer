@@ -20,7 +20,7 @@ import { ComponentPreviews } from './componentPreview.js';
 import { componentKey, type ProjectInfo, type RecentProject } from '../shared/protocol.js';
 import { handleMcp, serveMcp, SYSTEM_PROMPT, type ToolHost } from './mcp.js';
 import { FigmaClient, figmaStatus, parseOutline } from './figma.js';
-import { FigmaBridge } from './figmaBridge.js';
+import { FigmaBridge, loadPairCode } from './figmaBridge.js';
 import { figmaImportRoutes } from './figmaImport.js';
 import { HttpError } from './http.js';
 import { demoAvailable, installDemo } from './demo.js';
@@ -141,7 +141,7 @@ export async function startServer(opts: ServerOptions = {}) {
     for (const s of sockets) if (s.readyState === s.OPEN) s.send(data);
   };
   // The Figma plugin that hands over the open file (pages, frames, layers) without API limits.
-  const bridge = new FigmaBridge((state, pushed) => broadcast({ type: 'figma-bridge', state, pushed }));
+  const bridge = new FigmaBridge((state, pushed) => broadcast({ type: 'figma-bridge', state, pushed }), await loadPairCode(workspace).catch(() => undefined));
   if (opts.figmaBridgePort !== false) await bridge.listen(opts.figmaBridgePort ?? undefined);
 
   function requireProject() {

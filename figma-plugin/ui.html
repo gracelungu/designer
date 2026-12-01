@@ -9,24 +9,33 @@
       .dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; flex: none; }
       .dot.on { background: #111; box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.15); }
       .faint { color: var(--figma-color-text-secondary, #777); }
-      button { font: inherit; font-weight: 600; height: 32px; border-radius: 6px; border: 0; background: #111; color: #fff; cursor: pointer; }
+      button { font: inherit; font-weight: 600; height: 32px; border-radius: 6px; border: 0; background: #111; color: #fff; cursor: pointer; padding: 0 12px; }
       button:disabled { opacity: 0.4; cursor: default; }
-      code { font-size: 11px; }
+      form { display: flex; gap: 6px; }
+      input { flex: 1; min-width: 0; height: 30px; border: 1px solid var(--figma-color-border, #ddd); border-radius: 6px; padding: 0 8px; font: inherit; font-size: 14px; letter-spacing: 3px; background: transparent; color: inherit; }
+      .hidden { display: none; }
     </style>
   </head>
   <body>
     <div class="wrap">
       <div class="row"><span id="dot" class="dot"></span><span id="title">Looking for Designer…</span></div>
       <div id="detail" class="faint">Open Designer on this computer, then choose Import from Figma.</div>
+      <form id="pair" class="hidden">
+        <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" />
+        <button id="pairBtn">Pair</button>
+      </form>
       <button id="send" disabled>Send selection to Designer</button>
       <div class="faint">Keep this window open while you import. Nothing leaves your computer.</div>
     </div>
     <script>
       // The plugin sandbox can't use the network, so this window talks to Designer and relays jobs.
+      // Every request carries the pairing code shown in Designer's import window.
       var BASES = ['http://localhost:4819', 'http://127.0.0.1:4819'];
       var base = null;
       var hello = null;
+      var pair = '';
       var stopped = false;
+      var retry = null;
 
       function ui(on, title, detail) {
         document.getElementById('dot').className = 'dot' + (on ? ' on' : '');
@@ -34,9 +43,20 @@
         document.getElementById('detail').textContent = detail;
         document.getElementById('send').disabled = !on;
       }
+      function askForCode(show) {
+        document.getElementById('pair').className = show ? '' : 'hidden';
+        if (show) document.getElementById('code').focus();
+      }
 
+      function req(b, path, body) {
+        return fetch(b + path, {
+          method: body === undefined ? 'GET' : 'POST',
+          headers: { 'content-type': 'application/json', 'x-designer-pair': pair },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      }
       function post(path, body) {
-        return fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+        return req(base, path, body).then(function (r) {
           if (!r.ok) throw new Error('Designer answered ' + r.status);
           return r.json();
         });
@@ -48,6 +68,7 @@
         if (!m) return;
         if (m.type === 'hello') {
           hello = m.body;
+          pair = m.pair || '';
           connect();
         } else if (m.type === 'state' && base) {
           post('/bridge/state', m.body).catch(function () {});
@@ -57,9 +78,20 @@
         }
       };
 
+      function later(fn, ms) {
+        clearTimeout(retry);
+        retry = setTimeout(fn, ms);
+      }
+
       function connect() {
+        if (!pair) {
+          ui(false, 'Pair with Designer', 'Type the 6-digit code shown in Designer’s Import from Figma window.');
+          askForCode(true);
+          return;
+        }
         var tries = BASES.map(function (b) {
-          return fetch(b + '/bridge/hello', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(hello) }).then(function (r) {
+          return req(b, '/bridge/hello', hello).then(function (r) {
+            if (r.status === 401) throw { wrongCode: true };
             if (!r.ok) throw new Error();
             return b;
           });
@@ -67,21 +99,31 @@
         Promise.any(tries).then(
           function (b) {
             base = b;
+            askForCode(false);
             ui(true, 'Connected to Designer', hello.file && hello.file.name ? '“' + hello.file.name + '” is available to import.' : 'This file is available to import.');
             loop();
           },
-          function () {
+          function (e) {
             base = null;
+            var wrong = e && e.errors && e.errors.some(function (x) { return x && x.wrongCode; });
+            if (wrong) {
+              ui(false, 'Pair with Designer', 'That code didn’t match. Type the code shown in Designer’s Import from Figma window.');
+              askForCode(true);
+              return;
+            }
             ui(false, 'Looking for Designer…', 'Open Designer on this computer, then choose Import from Figma.');
-            setTimeout(connect, 3000);
+            later(connect, 3000);
           },
         );
       }
 
       function loop() {
         if (stopped || !base) return;
-        fetch(base + '/bridge/next?wait=20')
-          .then(function (r) { return r.json(); })
+        req(base, '/bridge/next?wait=20')
+          .then(function (r) {
+            if (r.status === 401) throw { wrongCode: true };
+            return r.json();
+          })
           .then(function (job) {
             if (job && job.id) {
               new Promise(function (ok) {
@@ -93,20 +135,33 @@
             }
             loop();
           })
-          .catch(function () {
-            // Designer closed or restarted: start over.
-            ui(false, 'Lost Designer', 'Reconnecting…');
+          .catch(function (e) {
             base = null;
-            setTimeout(connect, 2000);
+            if (e && e.wrongCode) {
+              // Designer made a new code: pair again.
+              ui(false, 'Pair with Designer', 'Designer has a new pairing code. Type the code it shows.');
+              askForCode(true);
+              return;
+            }
+            ui(false, 'Lost Designer', 'Reconnecting…');
+            later(connect, 2000);
           });
       }
 
+      document.getElementById('pair').onsubmit = function (e) {
+        e.preventDefault();
+        var code = document.getElementById('code').value.replace(/\D/g, '');
+        if (code.length !== 6) return;
+        pair = code;
+        parent.postMessage({ pluginMessage: { type: 'save-pair', code: code } }, '*');
+        connect();
+      };
       document.getElementById('send').onclick = function () {
         parent.postMessage({ pluginMessage: { type: 'send-selection' } }, '*');
       };
       window.addEventListener('beforeunload', function () {
         stopped = true;
-        if (base) navigator.sendBeacon && navigator.sendBeacon(base + '/bridge/bye', '{}');
+        if (base) req(base, '/bridge/bye', {}).catch(function () {});
       });
       parent.postMessage({ pluginMessage: { type: 'ready' } }, '*');
     </script>

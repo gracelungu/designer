@@ -8,7 +8,6 @@
     "figma"
   ],
   "documentAccess": "dynamic-page",
-  "enablePrivatePluginApi": true,
   "networkAccess": {
     "allowedDomains": [
       "none"
@@ -17,9 +16,6 @@
       "http://localhost:4819",
       "http://127.0.0.1:4819"
     ],
-    "reasoning": "Talks only to the Designer app running on this computer."
-  },
-  "permissions": [
-    "currentuser"
-  ]
+    "reasoning": "Connects only to the Designer app running on this computer, to import the open file."
+  }
 }

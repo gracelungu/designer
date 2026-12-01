@@ -781,3 +781,7 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .pr-badge.draft { border-style: dashed; }
 .pr-badge.merged { background: var(--bg-2); border-color: var(--line); }
 .pr-badge.closed { border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+.fig-pair { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.fig-pair-code { font: 600 20px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 6px; padding: 8px 12px; border-radius: 8px; background: var(--bg-2); color: var(--text); }
+.fig-pair .link-btn { margin: 0; }
+.fig-row { display: flex; gap: 8px; }

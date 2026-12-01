@@ -1,8 +1,8 @@
 // Designer Bridge: hands the open Figma file to the Designer app on this computer.
 // Runs in Figma's plugin sandbox; ui.html does the networking (the sandbox can't).
-// No Figma API limits apply here, on any plan.
+// It reads only what the person browses or picks in Designer's import window.
 
-figma.showUI(__html__, { width: 300, height: 196, themeColors: true, title: 'Designer Bridge' });
+figma.showUI(__html__, { width: 300, height: 232, themeColors: true, title: 'Designer Bridge' });
 
 var PICKABLE = { FRAME: 1, COMPONENT: 1, COMPONENT_SET: 1, SECTION: 1, INSTANCE: 1, GROUP: 1 };
 var VECTORISH = { VECTOR: 1, STAR: 1, POLYGON: 1, REGULAR_POLYGON: 1, BOOLEAN_OPERATION: 1 };
@@ -31,12 +31,14 @@ function selection() {
   return figma.currentPage.selection.map(brief);
 }
 
-function hello() {
+async function hello() {
+  var pair = await figma.clientStorage.getAsync('designerPairCode');
   figma.ui.postMessage({
     type: 'hello',
+    pair: pair || '',
     body: {
-      file: { key: figma.fileKey, name: figma.root.name },
-      user: figma.currentUser ? figma.currentUser.name : undefined,
+      // The file's key needs Figma's private plugin API, which Designer Bridge doesn't ask for.
+      file: { name: figma.root.name },
       currentPageId: figma.currentPage.id,
       pages: pages(),
       selection: selection(),
@@ -150,6 +152,11 @@ async function run(kind, args) {
 
 figma.ui.onmessage = async function (msg) {
   if (msg.type === 'ready') return hello();
+  if (msg.type === 'save-pair') {
+    // Kept in this plugin's own storage on this computer, so it's only typed once.
+    await figma.clientStorage.setAsync('designerPairCode', msg.code || '');
+    return;
+  }
   if (msg.type === 'send-selection') {
     figma.ui.postMessage({ type: 'state', body: { selection: selection(), push: true } });
     return;

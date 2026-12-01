@@ -2,20 +2,28 @@
  * The Designer Bridge: a small Figma plugin (figma-plugin/ in this repo) that runs inside Figma and
  * hands Designer the open file: every page, every frame, thumbnails, and full layer trees.
  *
- * Why a plugin: Figma's REST API and MCP servers are rate limited per plan and seat (the free plan
- * gets a handful of reads a month), and none of them can list what's in a file without spending
- * those reads. The plugin API has no such limits, works on every plan, in the desktop app and in
- * the browser, and its exportAsync({ format: 'JSON_REST_V1' }) gives the same JSON as the REST API.
+ * Why a plugin: it imports the file the person already has open in Figma, through Figma's plugin
+ * API, in the desktop app or the browser. Its exportAsync({ format: 'JSON_REST_V1' }) gives the
+ * same JSON as the REST API, so one converter serves both. It reads only what the person browses
+ * or picks in Designer's import window; nothing runs in the background.
  *
  * Transport: the plugin's window can only make HTTP requests, so it long-polls this server for work
  * (GET /bridge/next), answers with POST /bridge/reply, and pushes selection changes. The bridge
- * listens on a fixed loopback port so the plugin can find it, and only accepts requests from a
- * plugin window (whose Origin is "null"), never from web pages.
+ * listens on a fixed loopback port so the plugin can find it. Every request must carry the pairing
+ * code Designer shows (typed into the plugin once, kept in the plugin's own storage), so another
+ * page or sandboxed frame in the browser can't read jobs or send answers.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 export const BRIDGE_PORT = 4819;
+
+/** A fresh pairing code: six digits, easy to type into the plugin. */
+export function newPairCode() {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
+}
 
 export interface BridgeFrame {
   id: string;
@@ -63,13 +71,30 @@ export class FigmaBridge {
   port = BRIDGE_PORT;
   error?: string;
 
-  constructor(private onChange: (s: BridgeState, pushed?: boolean) => void = () => undefined) {}
+  constructor(
+    private onChange: (s: BridgeState, pushed?: boolean) => void = () => undefined,
+    /** The code the plugin must send in x-designer-pair. */
+    public pairCode = newPairCode(),
+  ) {}
+
+  /** Switch to a new code: the plugin has to be paired again. */
+  repair(code: string) {
+    this.pairCode = code;
+    this.lastSeen = 0;
+    this.onChange(this.status());
+  }
+
+  private paired(req: IncomingMessage) {
+    const got = Buffer.from(String(req.headers['x-designer-pair'] ?? ''));
+    const want = Buffer.from(this.pairCode);
+    return got.length === want.length && timingSafeEqual(got, want);
+  }
 
   async listen(port = BRIDGE_PORT, host = '127.0.0.1') {
     this.server = createServer((req, res) => void this.handle(req, res).catch((e) => send(res, 500, { error: (e as Error).message })));
     await new Promise<void>((ok) => {
       this.server!.once('error', (e: NodeJS.ErrnoException) => {
-        this.error = e.code === 'EADDRINUSE' ? `Port ${port} is in use by another app, so the Figma plugin can't reach Designer.` : e.message;
+        this.error = e.code === 'EADDRINUSE' ? `Port ${port} is in use by another app, so Designer Bridge in Figma can't reach Designer.` : e.message;
         ok();
       });
       this.server!.listen(port, host, () => {
@@ -127,9 +152,10 @@ export class FigmaBridge {
   private async handle(req: IncomingMessage, res: ServerResponse) {
     const origin = req.headers.origin;
     // A Figma plugin's window is a sandboxed iframe: its Origin is "null". Web pages send their own.
-    if (origin !== undefined && origin !== 'null') return send(res, 403, { error: 'Only the Designer Bridge plugin may connect' });
+    if (origin !== undefined && origin !== 'null') return send(res, 403, { error: 'Only Designer Bridge may connect' });
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) return send(res, 403, { error: 'Loopback only' });
     if (req.method === 'OPTIONS') return send(res, 204, null);
+    if (!this.paired(req)) return send(res, 401, { error: 'pair', message: 'Enter the pairing code shown in Designer.' });
     const url = new URL(req.url ?? '/', 'http://localhost');
     const body = req.method === 'POST' ? await readJson(req) : {};
 
@@ -210,10 +236,28 @@ function send(res: ServerResponse, status: number, body: unknown) {
     'content-type': 'application/json',
     'access-control-allow-origin': 'null',
     'access-control-allow-methods': 'GET, POST, OPTIONS',
-    'access-control-allow-headers': 'content-type',
+    'access-control-allow-headers': 'content-type, x-designer-pair',
     // Chrome asks before a page on the internet (figma.com in the browser) talks to localhost.
     'access-control-allow-private-network': 'true',
     'cache-control': 'no-store',
   });
   res.end(body === null ? undefined : JSON.stringify(body));
+}
+
+/** The pairing code survives restarts, so the plugin only needs it typed once. */
+export async function loadPairCode(workspace: string, fresh = false): Promise<string> {
+  const file = join(workspace, '.designer', 'figma-bridge.json');
+  if (!fresh) {
+    try {
+      const v = (JSON.parse(await readFile(file, 'utf8')) as { pairCode?: string }).pairCode;
+      if (v && /^\d{6}$/.test(v)) return v;
+    } catch {
+      /* none yet */
+    }
+  }
+  const code = newPairCode();
+  await mkdir(join(workspace, '.designer'), { recursive: true });
+  await writeFile(file, JSON.stringify({ pairCode: code }));
+  await chmod(file, 0o600).catch(() => undefined);
+  return code;
 }

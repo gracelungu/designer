@@ -1,65 +1,62 @@
 # Importing from Figma
 
-Import from Figma (file-name menu) is a file browser in Figma's own shape: **teams → projects →
-files → pages → frames**. Pick frames, sections or components (across pages) and Designer puts them
-on the canvas as editable layers. It does this itself, from Figma's JSON, without a Claude round
-trip, and can then ask Claude to link the layers to coded components.
+Import from Figma (file-name menu) is a browser for your Figma work: **teams → projects → files →
+pages → frames**. Pick frames, sections or components (across pages) and Designer puts them on the
+canvas as editable layers. It does this itself, from Figma's JSON, and can then ask Claude to link
+the layers to coded components.
+
+Designer only reads what you open or pick in this window. Nothing is fetched in the background.
 
 ![The open file's pages and frames](figma-import/2-open-file-pages-frames.png)
 
-## What Figma allows (checked December 2026)
+## Ways in
 
-| Need | What exists | Consequence |
+1. **Designer Bridge, a plugin for Figma** — imports the file you have open in Figma, in the
+   desktop app or the browser. Install it once: in the Figma desktop app, *Plugins → Development →
+   Import plugin from manifest…* and choose `figma-plugin/manifest.json` (the import window shows
+   the path and a Copy button). Run *Designer Bridge* and type the 6-digit pairing code Designer
+   shows. The open file appears with all its pages (each page is read when you click it), previews
+   of the frames you're looking at, and "Pick my Figma selection".
+2. **A Figma account** — paste a personal access token (read access to file content,
+   projects/folders, file metadata and current user) to browse your teams' projects and files
+   without opening them. Add each team once by its link. A file's pages and frames are read when
+   you open it; previews only when you click "Show previews".
+3. **Desktop selection (MCP)** — Figma's own desktop MCP server (turned on in Figma's Dev Mode).
+   Claude reads the current selection and rebuilds it.
+
+The box at the top takes any Figma link: team, project/folder, file, branch, page or frame. A frame
+link opens its page with that frame picked.
+
+## What Figma's API offers (checked December 2026)
+
+| Need | What exists | How Designer uses it |
 | --- | --- | --- |
-| List my teams / my organization's teams | **No API.** Figma's docs say team ids can't be obtained programmatically. | Teams are added once from a link (`figma.com/files/team/<id>/…`, or an org team `figma.com/files/<org>/team/<id>`) and remembered. Pasting any team or project link adds the team. |
-| List a team's projects, a project's files | `GET /v2/teams/:id/folders`, `/v2/folders/:id/files` (Aug 2026, "projects are now folders"), older `/v1/teams/:id/projects`, `/v1/projects/:id/files`. Tier 2. Not usable by *public* OAuth apps. | Uses v2, falls back to v1. Cheap enough to browse freely. Needs a personal access token (or a private OAuth app). |
-| A file's pages and frames | `GET /v1/files/:key?depth=2`. **Tier 1.** | One read per file, cached on disk until the file's `last_modified` changes. |
-| Frame previews | `GET /v1/images/:key`. Tier 1. | Only on "Show previews" (one read per page), cached a week. |
-| Layers for import | `GET /v1/files/:key/nodes`, plus one `/v1/images` call for vector outlines (SVG) and `/v1/files/:key/images` for image fills. | 2 Tier 1 reads + 1 Tier 2 per import. |
-| The file open in Figma | Plugin API: every page, node, `exportAsync({ format: 'JSON_REST_V1' })`, PNG/SVG export, image bytes. **No rate limits, every plan, desktop and browser.** | The Designer Bridge plugin (`figma-plugin/`). |
-| Figma's MCP servers | Desktop: current selection or a node id in the open file. Remote: by link, needs Figma's OAuth. Both count toward MCP limits. | Kept as "Desktop selection (MCP)": Claude reads and rebuilds the selection. |
+| List my teams / my organization's teams | No endpoint. Figma's docs say team ids can't be obtained programmatically. | Teams are added by link (`figma.com/files/team/<id>/…`, or `figma.com/files/<org>/team/<id>` for an organization's team) and remembered. |
+| List a team's projects, a project's files | `GET /v2/teams/:id/folders`, `/v2/folders/:id/files` (Aug 2026), older `/v1/teams/:id/projects`, `/v1/projects/:id/files`. Not available to public OAuth apps. | Uses v2, falls back to v1. Needs a personal access token. |
+| A file's pages and frames | `GET /v1/files/:key?depth=2` | When you open a file. |
+| Frame previews | `GET /v1/images/:key` | Only when you click "Show previews". |
+| Layers for import | `GET /v1/files/:key/nodes`, `/v1/images` (SVG for vector shapes), `/v1/files/:key/images` (image fills) | When you import. |
+| The file open in Figma | Plugin API: pages, nodes, `exportAsync({ format: 'JSON_REST_V1' })`, PNG/SVG export, image bytes | Designer Bridge. |
 
-**Rate limits since Nov 17 2025** (per user, per minute unless noted):
+**Rate limits.** Figma's REST and MCP APIs have rate limits that depend on plan and seat (see
+developers.figma.com/docs/rest-api/rate-limits and /docs/figma-mcp-server/rate-limits-access).
+Designer stays within them: it calls the API only for what you open or import, caches answers for
+up to a week, and when Figma answers 429 it stops and shows the wait Figma asks for (from
+`Retry-After`, `X-Figma-Plan-Tier` and `X-Figma-Rate-Limit-Type`). It never retries around a limit.
 
-| | Tier 1 (files, nodes, images) | Tier 2 (projects, files lists) |
-| --- | --- | --- |
-| View / Collab seat, any plan | **up to 20 a month** | 5 |
-| Full / Dev seat, Professional | 10 | 25 |
-| Organization | 15 | 50 |
-| Enterprise | 20 | 100 |
+## Privacy and security
 
-The free Starter plan is in the "a few calls a month" bucket for both the REST API and the MCP
-servers. That is why the plugin is the main path: it's the only way that works at full depth on
-every plan. A 429 is shown as a sentence with Figma's own `Retry-After` wait and plan
-(`X-Figma-Plan-Tier`, `X-Figma-Rate-Limit-Type`).
-
-Sources: developers.figma.com/docs/rest-api/rate-limits, /scopes, /projects-endpoints,
-/folders-endpoints, /oauth-apps, /changelog; /docs/figma-mcp-server/tools-and-prompts and
-/rate-limits-access. Team and folder URL shapes checked in Figma's file browser.
-
-## Sources in the picker
-
-1. **Open in Figma (Designer Bridge plugin).** Install once: in the Figma desktop app, *Plugins →
-   Development → Import plugin from manifest…* and choose `figma-plugin/manifest.json` (the picker
-   shows the path and a Copy button). Run *Designer Bridge* in any file. The open file appears with
-   all pages; other pages load on demand; previews are free; "Pick my Figma selection" and the
-   plugin's "Send selection to Designer" button work too.
-2. **Teams (Figma account).** Paste a personal access token (read scopes for file content,
-   projects/folders, file metadata, current user). Add teams by link. Browse projects → files (with
-   Figma's thumbnails and last-edited time) → pages → frames. The footer says when an import spends
-   API reads. If the file is also open in the plugin, Designer uses the plugin instead.
-3. **Desktop selection (MCP).** The earlier flow, unchanged in behaviour.
-
-The box at the top takes any link: team, project/folder, file, branch, page or frame. A frame link
-opens its page with that frame already picked.
-
-## How the plugin talks to Designer
-
-The plugin window can only make HTTP requests, so it long-polls Designer on a fixed loopback port
-(`127.0.0.1:4819`, separate from the app's random port). It accepts requests only with `Origin:
-null` (a plugin iframe), so web pages can't use it, and sends `Access-Control-Allow-Private-Network`
-so Chrome lets figma.com in the browser reach localhost. Nothing leaves the computer. Plugin
-`networkAccess` lists only `devAllowedDomains` for localhost.
+- **The token** goes in the macOS Keychain, the Linux Secret Service (`secret-tool`), or Electron's
+  safeStorage, whichever the computer has; only without any of them is it a file that only you can
+  read. It's never written to `figma-account.json` and never passed on a command line.
+- **Cached answers** (`.designer/figma-cache/`) expire after 7 days.
+- **Clear Figma data** (Account → Clear Figma data) deletes the token, remembered teams and the cache.
+- **The plugin connection** uses a fixed loopback port (`127.0.0.1:4819`, separate from the app's
+  own port). Every request must carry the pairing code; requests from web pages (any `Origin` other
+  than a plugin's `null`) are refused. "New code" in the setup panel makes a new code and drops the
+  paired plugin. The plugin keeps the code in its own `figma.clientStorage`.
+- **The plugin** asks for no special permissions: no private plugin API, no user info. Its
+  `networkAccess` allows only localhost, and nothing it reads leaves the computer.
 
 ## What the converter keeps
 
@@ -67,15 +64,15 @@ Frames, components, instances and sections become frames (fill, stroke, radius p
 drop shadow, auto layout direction/gap/padding/alignment, hug/fill/fixed sizing). Text keeps family,
 size, weight, colour, alignment, line height, letter spacing, italic. Rectangles, ellipses, lines,
 groups. Vectors, stars, polygons and boolean shapes come in as their SVG. Image fills come in as
-images (bytes from the plugin, URLs from the API). Gradients use their first colour; grid auto
-layout and absolutely positioned children in auto layout are simplified, and the import toast says
-so. Frames keep their arrangement from Figma and land in free space on the canvas.
+images. Gradients use their first colour; grid auto layout and absolutely positioned children in
+auto layout are simplified, and the import message says so. Frames keep their arrangement from
+Figma and land in free space on the canvas.
 
 ## Not done yet
 
-- The plugin has not been run inside real Figma from this environment (no Figma desktop app here).
-  Its job protocol is tested with a stand-in, and the APIs it calls are the documented ones.
-- OAuth sign-in (instead of a token) needs a registered Figma app with a client secret; Figma's
-  projects/folders endpoints don't work for *public* OAuth apps at all.
-- Variables, styles and component properties are not imported as tokens here; the Tokens tab
-  covers variables.
+- Designer Bridge has not been run inside real Figma from the build environment (no Figma app
+  there). Its job protocol and pairing are tested with a stand-in.
+- Signing in with Figma (OAuth) instead of a token needs a registered Figma app; Figma's
+  projects/folders endpoints don't work for public OAuth apps.
+- Variables, styles and component properties are not imported as tokens here; the Tokens tab covers
+  variables.

@@ -5,13 +5,12 @@
  * What Figma allows (checked against developers.figma.com, December 2026):
  *  - There is no endpoint that lists a person's teams or an organization's teams. A team id only
  *    comes from a link (figma.com/files/team/<id>/…), so Designer remembers each team once added.
- *  - Listing projects and files is cheap ("Tier 2"). Reading a file's pages and frames, its
- *    layers, or rendering images is "Tier 1": 10–20 a minute on paid Full/Dev seats, but only
- *    about 20 a MONTH on View/Collab seats and on the free Starter plan.
- *  So everything here is cached on disk, Tier 1 reads only happen when someone opens a file or
- *  imports, and a 429 is turned into a plain sentence with the wait Figma asks for.
+ *  - Figma sets rate limits per plan and seat (see docs/figma-import.md). Designer respects them:
+ *    it only calls the API when the person opens something or imports, caches answers for a
+ *    week, and when Figma answers 429 it stops and shows the wait Figma asks for.
  */
-import { mkdir, readFile, writeFile, chmod } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, chmod, rm, stat } from 'node:fs/promises';
+import { deleteSecret, getSecret, setSecret, type SecretBackend } from './secretStore.js';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { FigmaRestNode } from '../shared/figmaConvert.js';
@@ -71,21 +70,67 @@ export class FigmaApiError extends Error {
 const accountFile = (workspace: string) => join(workspace, '.designer', 'figma-account.json');
 const cacheDir = (workspace: string) => join(workspace, '.designer', 'figma-cache');
 
-export async function readAccount(workspace: string): Promise<FigmaAccount> {
+const secretDir = (workspace: string) => join(workspace, '.designer');
+const TOKEN = 'figma-token';
+/** How long cached Figma answers (outlines, preview URLs) are kept. */
+export const CACHE_DAYS = 7;
+
+/** Tokens already read this run, so the keychain isn't asked on every request. */
+const tokens = new Map<string, string | undefined>();
+
+type StoredAccount = Omit<FigmaAccount, 'token'> & { tokenStore?: SecretBackend; token?: string };
+
+async function readStored(workspace: string): Promise<StoredAccount> {
   try {
-    const a = JSON.parse(await readFile(accountFile(workspace), 'utf8')) as FigmaAccount;
+    const a = JSON.parse(await readFile(accountFile(workspace), 'utf8')) as StoredAccount;
     return { ...a, teams: Array.isArray(a.teams) ? a.teams : [] };
   } catch {
     return { teams: [] };
   }
 }
 
-export async function writeAccount(workspace: string, a: FigmaAccount) {
+async function writeStored(workspace: string, a: StoredAccount) {
   const f = accountFile(workspace);
   await mkdir(join(workspace, '.designer'), { recursive: true });
   await writeFile(f, JSON.stringify(a, null, 2));
-  // The token is a secret: only this user may read the file.
   await chmod(f, 0o600).catch(() => undefined);
+}
+
+/** The account, with the token read from wherever it is kept (keychain, Secret Service, …). */
+export async function readAccount(workspace: string): Promise<FigmaAccount & { tokenStore?: SecretBackend }> {
+  const a = await readStored(workspace);
+  // A token saved in the file by an earlier version moves into the secret store.
+  if (a.token) {
+    const tokenStore = await setSecret(secretDir(workspace), TOKEN, a.token);
+    const { token, ...rest } = a;
+    await writeStored(workspace, { ...rest, tokenStore });
+    tokens.set(workspace, token);
+    return { ...rest, tokenStore, token };
+  }
+  if (!tokens.has(workspace)) tokens.set(workspace, a.tokenStore ? await getSecret(secretDir(workspace), TOKEN, a.tokenStore) : undefined);
+  return { ...a, token: tokens.get(workspace) };
+}
+
+/** Saves the account; the token goes to the secret store, never into figma-account.json. */
+export async function writeAccount(workspace: string, a: FigmaAccount) {
+  const { token, ...rest } = a;
+  const old = await readStored(workspace);
+  let tokenStore = old.tokenStore;
+  if (token && !(old.tokenStore && tokens.get(workspace) === token)) tokenStore = await setSecret(secretDir(workspace), TOKEN, token);
+  else if (old.tokenStore) {
+    await deleteSecret(secretDir(workspace), TOKEN);
+    tokenStore = undefined;
+  }
+  tokens.set(workspace, token);
+  await writeStored(workspace, { user: rest.user, teams: rest.teams, ...(tokenStore ? { tokenStore } : {}) });
+}
+
+/** "Clear Figma data": the token, the account, remembered teams and everything cached. */
+export async function clearFigmaData(workspace: string) {
+  tokens.delete(workspace);
+  await deleteSecret(secretDir(workspace), TOKEN);
+  await rm(accountFile(workspace), { force: true });
+  await rm(cacheDir(workspace), { recursive: true, force: true });
 }
 
 function waitText(s: number) {
@@ -115,7 +160,7 @@ export class FigmaRest {
       const plan = r.headers.get('x-figma-plan-tier');
       throw new FigmaApiError(
         `Figma's limit for ${low ? 'View and Collab seats' : 'this account'}${plan ? ` on the ${plan} plan` : ''} is used up${after ? `; it frees up in about ${waitText(after)}` : ''}. ` +
-          (tier === 1 ? 'Open the file in Figma with the Designer Bridge plugin to keep importing without limits.' : 'Try again shortly.'),
+          'Try again then, or import the file from Figma itself with Designer Bridge.',
         429,
         after,
       );
@@ -132,8 +177,9 @@ export class FigmaRest {
   private async cached<T>(key: string, load: () => Promise<T>, fresh?: (v: T) => boolean): Promise<T> {
     const f = join(cacheDir(this.workspace), `${createHash('sha1').update(key).digest('hex').slice(0, 16)}.json`);
     try {
+      const st = await stat(f);
       const hit = JSON.parse(await readFile(f, 'utf8')) as T;
-      if (!fresh || fresh(hit)) return hit;
+      if (Date.now() - st.mtimeMs < CACHE_DAYS * 86400000 && (!fresh || fresh(hit))) return hit;
     } catch {
       /* not cached */
     }
