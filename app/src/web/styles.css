@@ -576,3 +576,67 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .scan-step-mark { text-align: center; }
 .scan-steps li[aria-current] .scan-step-mark { color: var(--accent); }
 .scan-activity { color: var(--faint); margin-top: 2px; overflow-wrap: anywhere; }
+
+/* ---------- Figma UI3 shell: navigation bar, left sidebar, canvas, right sidebar ---------- */
+.app.ui3 .body { height: 100%; }
+.navbar { width: 56px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--bg); border-right: 1px solid var(--line); -webkit-app-region: drag; }
+.navbar > * { -webkit-app-region: no-drag; }
+.app.mac .navbar { padding-top: 40px; }
+.nav-logo { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; margin-bottom: 6px; }
+.nav-logo:hover { background: var(--bg-2); }
+.nav-btn { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.nav-btn:hover { background: var(--bg-2); color: var(--text); }
+.nav-btn.on { background: var(--bg-2); color: var(--text); }
+.nav-badge { position: absolute; top: 1px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--primary, #111); color: var(--on-primary, #fff); font-size: 9px; font-weight: 600; display: grid; place-items: center; }
+.navbar .update-pill, .navbar .pill { transform: scale(.85); }
+
+.app.ui3 .side.left { width: 241px; }
+.app.ui3 .side.right { width: 241px; }
+.file-head { height: 48px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 10px; }
+.file-name { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; font-weight: 600; font-size: 13px; color: var(--text); flex: 1; justify-content: flex-start; }
+.file-name:hover { background: var(--bg-2); }
+.file-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-sub { padding: 0 16px 10px; margin-top: -8px; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
+.file-pane { display: flex; flex-direction: column; }
+.pages-slot { flex: none; }
+.pages-slot .dz-pages { border-top: 0; max-height: 30vh; }
+.layers-title { flex: none; padding: 10px 16px 4px; font-weight: 600; border-top: 1px solid var(--line); }
+.layers-slot { flex: 1; min-height: 0; overflow: auto; }
+.layers-slot > .layers-host { height: 100%; }
+.assets-scroll { flex: 1; min-height: 0; overflow: auto; }
+.assets-host .dz-asset-list { overflow: visible; }
+.code-components { border-top: 1px solid var(--line); margin-top: 8px; }
+.code-components > summary { list-style: none; cursor: pointer; padding: 10px 16px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.code-components > summary::before { content: '›'; display: inline-block; transition: transform .15s; }
+.code-components[open] > summary::before { transform: rotate(90deg); }
+.code-components > summary::-webkit-details-marker { display: none; }
+
+.right-head { height: 48px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 16px; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #111); color: var(--on-primary, #fff); font-weight: 600; font-size: 11px; flex: none; }
+.present-btn { width: 32px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--text); }
+.present-btn:hover { background: var(--bg-2); }
+.share-btn { height: 28px; padding: 0 12px; border: 0; border-radius: 5px; background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.share-btn:hover { opacity: .88; }
+.dev-pill { height: 20px; padding: 0 8px; border-radius: 10px; background: var(--primary, #111); color: var(--on-primary, #fff); font-weight: 600; font-size: 10.5px; display: grid; place-items: center; }
+.side.right.dev .right-head { background: #F4FBF7; }
+.props-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.props-slot > .props-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.app.ui3 .props-host .dz-tabs { display: flex; border-top: 1px solid var(--line); }
+.props-extra:empty { display: none; }
+.props-extra { flex: none; max-height: 40%; overflow: auto; border-top: 1px solid var(--line); }
+
+.mini-head { position: absolute; top: 12px; left: 12px; z-index: 6; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px; background: var(--bg); border-radius: 12px; box-shadow: var(--shadow); }
+.mini-head .file-name { flex: none; max-width: 200px; }
+.app.minimized .side.left, .app.minimized .side.right, .app.minimized .navbar { display: none; }
+.app.ui-hidden .side, .app.ui-hidden .navbar, .app.ui-hidden .dz-toolbar, .app.ui-hidden .mini-head { display: none !important; }
+.nav-btn:focus:not(:focus-visible), .nav-logo:focus:not(:focus-visible) { outline: none; }
+
+/* Figma's left rail: icon over a small label */
+.nav-btn { width: 48px; height: auto; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 0; }
+.nav-btn .nav-ico { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; }
+.nav-btn.on { background: transparent; }
+.nav-btn.on .nav-ico { background: var(--accent, #000); color: var(--accent-fg, #fff); }
+.nav-btn:hover { background: transparent; }
+.nav-btn:hover:not(.on) .nav-ico { background: var(--bg-2); }
+.nav-label { font-size: 10px; line-height: 12px; color: var(--muted); }
+.nav-btn.on .nav-label { color: var(--text); font-weight: 600; }

@@ -4,12 +4,17 @@ import { Editor } from './editor.js';
 import { Toolbar } from './ui/toolbar.js';
 import { LayersPanel } from './ui/layers.js';
 import { PropertiesPanel } from './ui/properties.js';
-import { bindShortcuts, SHORTCUTS } from './ui/shortcuts.js';
-import { h, showMenu, toast, download, MOD, SHIFT, ALT } from './ui/dom.js';
+import { bindShortcuts } from './ui/shortcuts.js';
+import { h, showMenu, toast, download } from './ui/dom.js';
 import { ICONS } from './ui/icons.js';
 import { seedDocument } from './seed.js';
 import { emptyDoc } from './core/store.js';
 import { exportSVG } from './render/scene.js';
+import { PagesPanel } from './ui/pages.js';
+import { AssetsPanel } from './ui/assets.js';
+import { Presenter } from './ui/present.js';
+import { mainMenu } from './ui/menus.js';
+import { showShortcutsSheet } from './ui/sheet.js';
 
 const SAVE_KEY = 'designer-editor:v1';
 
@@ -43,49 +48,53 @@ store.on((ch) => {
 
 // ---------- panels ----------
 const layers = new LayersPanel(editor, document.getElementById('layers'));
+new PagesPanel(editor, document.getElementById('pages'));
+new AssetsPanel(editor, document.getElementById('assets'));
 new PropertiesPanel(editor, document.getElementById('props'), { layers });
-new Toolbar(editor, document.getElementById('toolbar'), { onAskAI: (btn) => askAI(btn) });
+let devMode = false;
+const toolbar = new Toolbar(editor, document.getElementById('toolbar'), { onAskAI: (btn) => askAI(btn), devMode: () => devMode });
+const presenter = new Presenter(editor);
 
-// ---------- top bar ----------
+// ---------- left sidebar ----------
 const fileName = document.getElementById('file-name');
 fileName.value = store.doc.name || 'Untitled';
 fileName.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') fileName.blur(); });
 fileName.addEventListener('change', () => store.transact(() => { store.doc.name = fileName.value.trim() || 'Untitled'; }));
 
-document.getElementById('undo').addEventListener('click', () => store.undo());
-document.getElementById('redo').addEventListener('click', () => store.redo());
-const zoomBtn = document.getElementById('zoom');
-const updateZoom = () => { zoomBtn.textContent = Math.round(store.view.zoom * 100) + '%'; };
-store.on((ch) => { if (ch.has('view')) updateZoom(); if (ch.has('commit') || ch.has('doc')) updateUndo(); });
-const updateUndo = () => {
-  document.getElementById('undo').disabled = !store.undoStack.length;
-  document.getElementById('redo').disabled = !store.redoStack.length;
+const showTab = (tab) => {
+  document.querySelectorAll('.left-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelector('.left-file').hidden = tab !== 'file';
+  document.getElementById('assets').hidden = tab !== 'assets';
 };
-zoomBtn.addEventListener('click', () => {
-  const r = zoomBtn.getBoundingClientRect();
-  showMenu([
-    { label: 'Zoom in', shortcut: 'Mod +', action: () => editor.zoomStep(1) },
-    { label: 'Zoom out', shortcut: 'Mod -', action: () => editor.zoomStep(-1) },
-    { label: 'Zoom to fit', shortcut: 'Shift 1', action: () => editor.zoomToFit() },
-    { label: 'Zoom to selection', shortcut: 'Shift 2', action: () => editor.zoomToSelection(), disabled: !store.selection.length },
-    '-',
-    { label: 'Zoom to 50%', action: () => editor.zoomAt(0.5) },
-    { label: 'Zoom to 100%', shortcut: 'Shift 0', action: () => editor.zoomAt(1) },
-    { label: 'Zoom to 200%', action: () => editor.zoomAt(2) },
-  ], r.right - 220, r.bottom + 6);
+document.querySelectorAll('.left-tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+const app = document.querySelector('.app');
+document.getElementById('minimize').addEventListener('click', () => app.classList.toggle('minimized'));
+document.getElementById('present').addEventListener('click', () => presenter.open());
+document.getElementById('share').addEventListener('click', () => {
+  try { navigator.clipboard.writeText(location.href); toast('Link copied'); } catch { toast(location.href); }
+});
+
+// Requests from the canvas that need the page around it.
+editor.root.addEventListener('dz:ui', (e) => {
+  const { action, tab } = e.detail;
+  if (action === 'minimize-ui') app.classList.toggle('minimized');
+  if (action === 'hide-ui') app.classList.toggle('ui-hidden');
+  if (action === 'present') presenter.open();
+  if (action === 'dev-mode') { devMode = !devMode; app.classList.toggle('dev', devMode); store.emit('options'); toast(devMode ? 'Dev Mode: the Inspect tab shows CSS' : 'Design mode'); }
+  if (action === 'panel' && (tab === 'file' || tab === 'assets')) { app.classList.remove('minimized'); showTab(tab); }
+  if (action === 'actions') askAI();
 });
 
 document.getElementById('main-menu').addEventListener('click', (e) => {
   const r = e.currentTarget.getBoundingClientRect();
-  showMenu([
-    { label: 'Place image…', shortcut: 'Shift Mod K', action: () => editor.pickImages() },
-    { label: 'Export page as SVG', action: () => download(`${store.doc.name}.svg`, exportSVG(store, store.doc.root)) },
-    { label: editor.comments.showAlways ? 'Hide comments' : 'Show comments', shortcut: 'Shift C', action: () => { editor.comments.showAlways = !editor.comments.showAlways; editor.comments.render(); } },
-    { label: 'Keyboard shortcuts', shortcut: 'Shift ?', action: showShortcuts },
-    '-',
-    { label: 'New blank file', action: () => { if (confirmInline('Start a blank file? This browser keeps only one file.')) { store.load(emptyDoc(), {}); fileName.value = 'Untitled'; } } },
-    { label: 'Reset to sample file', action: () => { store.load(emptyDoc(), {}); seedDocument(store); store.finalize(); store.undoStack = []; store.emit('doc'); store.emit('commit'); fileName.value = store.doc.name; } },
-  ], r.left, r.bottom + 6);
+  showMenu(mainMenu(editor, {
+    file: [
+      { label: 'New blank file', action: () => { if (confirmInline('Start a blank file? This browser keeps only one file.')) { store.load(emptyDoc(), {}); fileName.value = 'Untitled'; } } },
+      { label: 'Reset to sample file', action: () => { store.load(emptyDoc(), {}); seedDocument(store); store.finalize(); store.undoStack = []; store.emit('doc'); store.emit('commit'); fileName.value = store.doc.name; } },
+      { label: 'Export page as SVG', action: () => download(`${store.doc.name}.svg`, exportSVG(store, store.doc.root)) },
+    ],
+  }), r.left, r.bottom + 6, { className: 'dz-menu-dark' });
 });
 
 function confirmInline(text) {
@@ -94,21 +103,8 @@ function confirmInline(text) {
 }
 
 // ---------- shortcuts sheet ----------
-const fmtKey = (k) => k.replace(/Mod /g, MOD).replace(/Shift /g, SHIFT).replace(/Alt /g, ALT);
-function showShortcuts() {
-  const old = document.querySelector('.dz-sheet');
-  if (old) { old.remove(); return; }
-  const sheet = h('div', { class: 'dz-sheet', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
-    h('div', { class: 'dz-sheet-head' }, h('span', {}, 'Keyboard shortcuts'), h('button', { class: 'dz-icon-btn', 'aria-label': 'Close', html: ICONS.close, onclick: () => sheet.remove() })),
-    h('div', { class: 'dz-sheet-body' }, ...SHORTCUTS.map(([group, list]) => h('div', { class: 'dz-sheet-group' },
-      h('div', { class: 'dz-sheet-title' }, group),
-      ...list.map(([label, key]) => h('div', { class: 'dz-sheet-row' }, h('span', {}, label), h('kbd', {}, fmtKey(key))))))),
-  );
-  sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') sheet.remove(); });
-  document.body.append(sheet);
-}
+const showShortcuts = () => showShortcutsSheet();
 editor.showShortcuts = showShortcuts;
-document.getElementById('help').addEventListener('click', showShortcuts);
 
 // ---------- Ask AI (placeholder for the workspace's Claude Code bridge) ----------
 function askAI(anchor) {
@@ -134,7 +130,6 @@ bindShortcuts(editor, { layers, onShortcuts: showShortcuts, onAskAI: () => askAI
 // ---------- first view ----------
 requestAnimationFrame(() => {
   editor.zoomToFit();
-  updateZoom();
-  updateUndo();
 });
+void toolbar;
 

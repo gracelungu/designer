@@ -123,9 +123,9 @@ try {
 
   await check('The Comments tab lists it, and Claude’s reply arrives live', async () => {
     await page.keyboard.press('Escape');
-    await page.locator('.side.left .tabs button', { hasText: 'Comments' }).click();
+    await page.locator('.navbar button[aria-label="Comments"]').click();
     await page.waitForSelector('.cp-item');
-    assert((await page.locator('.side.left .tabs .badge').textContent()) === '1', 'badge');
+    assert((await page.locator('.navbar .nav-badge').first().textContent()) === '1', 'badge');
     const out = await mcp('reply_to_comment', { id: '1', text: 'Headline is 40px now' });
     assert(out.startsWith('Replied to comment #1'), out);
     await page.waitForSelector('.cp-item .cp-meta:has-text("1 reply")');
@@ -141,8 +141,8 @@ try {
   });
 
   await check('Export design preview writes it into the project and downloads it', async () => {
-    await page.locator('.topbar .chip').click();
-    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.locator('button.opt', { hasText: 'Export design preview' }).click({ timeout: 5000 })]);
+    await page.locator('.file-name').first().click();
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.locator('.dz-menu-item', { hasText: 'Export design preview' }).click({ timeout: 5000 })]);
     assert(d.suggestedFilename() === 'design-preview.html', d.suggestedFilename());
     const dir = join(project, '.designer', 'preview');
     await until(() => existsSync(join(dir, 'README.md')), 'no README');
@@ -197,9 +197,9 @@ try {
 
     await page.evaluate(async ([url, token, path]) => (await fetch(url + '/api/project', { method: 'POST', headers: { 'x-designer-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ path }) })).json(), [server.url, server.token, mine]);
     await page.locator('.comments-panel [role=tab]', { hasText: 'On the canvas' }).click();
-    await until(async () => (await page.locator('.topbar .chip b').textContent()) !== 'shop' || true, 'project');
+    await until(async () => (await page.locator('.file-name-text').textContent()) !== 'shop' || true, 'project');
     assert((await page.locator('.cp-item', { hasText: 'Is this the final copy?' }).count()) === 0, 'comment there before pulling');
-    await page.locator('.topbar .btn', { hasText: 'Get latest' }).click();
+    await (async () => { await page.locator('.file-name').first().click(); await page.locator('.dz-menu-item', { hasText: 'Get latest' }).click(); })();
     await page.waitForSelector('.cp-item:has-text("Is this the final copy?")', { timeout: 10000 });
     assert((await page.locator('.cp-item', { hasText: 'Dev Teammate' }).count()) === 1, 'author');
     await shot('7-after-get-latest');

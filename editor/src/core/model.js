@@ -17,7 +17,7 @@ export const isFrameLike = (n) => !!n && (n.type === 'frame' || n.type === 'sect
 export const isLine = (n) => !!n && (n.type === 'line' || n.type === 'arrow');
 
 export const TYPE_LABEL = {
-  frame: 'Frame', section: 'Section', group: 'Group', rect: 'Rectangle', ellipse: 'Ellipse',
+  frame: 'Frame', section: 'Section', slice: 'Slice', group: 'Group', rect: 'Rectangle', ellipse: 'Ellipse',
   line: 'Line', arrow: 'Arrow', polygon: 'Polygon', star: 'Star', vector: 'Vector',
   text: 'Text', image: 'Image', code: 'Component',
 };

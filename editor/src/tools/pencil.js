@@ -4,12 +4,14 @@ import * as G from '../core/geometry.js';
 import { createVectorFromWorld } from './pen.js';
 
 export class PencilTool {
-  constructor(editor) {
+  constructor(editor, { brush = false } = {}) {
     this.editor = editor;
     this.cursor = 'crosshair';
     this.points = null;
-    this.width = 2;
-    this.color = '#000000';
+    // The brush (Draw mode) lays down a thick, soft, round-capped stroke; the pencil a thin one.
+    this.brush = brush;
+    this.width = brush ? 8 : 2;
+    this.color = brush ? '#1E1E1E' : '#000000';
   }
   get store() { return this.editor.store; }
 
@@ -36,7 +38,8 @@ export class PencilTool {
     let id;
     this.store.transact(() => {
       const n = createVectorFromWorld(this.store, smooth, false, { strokeWidth: this.width, strokes: [{ type: 'solid', color: this.color, opacity: 1, visible: true }] });
-      n.name = this.store.nextName('vector');
+      n.name = this.brush ? 'Brush stroke' : this.store.nextName('vector');
+      if (this.brush) { n.strokeLinecap = 'round'; n.strokes[0].opacity = 0.9; }
       id = n.id;
     });
     this.store.select([id]);

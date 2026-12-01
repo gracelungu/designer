@@ -4,6 +4,7 @@ import * as G from '../core/geometry.js';
 import { pathFor, vectorPath } from '../core/paths.js';
 import { isLine, isFrameLike } from '../core/model.js';
 import { escapeHTML } from './text.js';
+import { isMain, isInstance, isSet, COMPONENT } from '../core/figma.js';
 
 export const SEL = '#0C8CE9';
 export const GUIDE = '#F43F5E';
@@ -32,7 +33,7 @@ export function frameLabels(editor) {
     const width = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y);
     const tw = Math.min(textWidth(n.name), Math.max(20, width - 4));
     if (n.type === 'section') out.push({ id, kind: 'section', x: tl.x + 8, y: tl.y + 8, w: tw + 16, h: 22, text: n.name });
-    else out.push({ id, kind: 'frame', x: tl.x, y: tl.y - 18, w: tw + 2, h: 16, text: n.name, maxW: width });
+    else out.push({ id, kind: 'frame', x: tl.x, y: tl.y - 18, w: tw + 2, h: 16, text: n.name, maxW: width, comp: isMain(n) ? '❖ ' : isInstance(n) ? '◇ ' : isSet(n) ? '❖ ' : '' });
     if (n.type === 'section') for (const c2 of n.children) add(c2);
   };
   for (const id of store.doc.root) add(id);
@@ -146,6 +147,27 @@ export function renderOverlay(editor) {
   const o = store.overlay || {};
   let s = '';
 
+  // pixel grid when zoomed in far (Shift+')
+  const z = store.view.zoom;
+  if (editor.viewOptions?.pixelGrid && z >= 8) {
+    const ox = ((store.view.x % z) + z) % z, oy = ((store.view.y % z) + z) % z;
+    s += `<defs><pattern id="dz-pxgrid" patternUnits="userSpaceOnUse" x="${ox}" y="${oy}" width="${z}" height="${z}"><path d="M${z} 0V${z}M0 ${z}H${z}" stroke="rgba(0,0,0,0.08)" stroke-width="1" fill="none"/></pattern></defs><rect width="100%" height="100%" fill="url(#dz-pxgrid)"/>`;
+  }
+
+  // prototype connections (Prototype tab)
+  if (editor.viewOptions?.prototype) s += connections(editor);
+
+  // slices: a dashed outline marks the export area (they draw nothing in the design itself)
+  const walk = (ids) => { for (const id of ids) { const n = store.get(id); if (!n || n.visible === false) continue; if (n.type === 'slice') s += outline(editor, n, '#8A8A8A', 1).replace('/>', ' stroke-dasharray="3 3"/>'); if (n.children) walk(n.children); } };
+  walk(store.doc.root);
+  // text on path: show the guide path while it is selected or hovered
+  for (const id of new Set([...store.selection, store.hover].filter(Boolean))) {
+    const n = store.get(id);
+    if (!n || !n.textPath) continue;
+    const m = G.multiply(editor.viewMatrix(), store.matrix(n.id));
+    s += `<path d="${n.textPath}" transform="${G.toSVG(m)} translate(${n.x} ${n.y})" fill="none" stroke="${SEL}" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`;
+  }
+
   // frame and section labels
   for (const l of frameLabels(editor)) {
     const active = store.selection.includes(l.id) || store.hover === l.id;
@@ -154,7 +176,7 @@ export function renderOverlay(editor) {
       s += `<rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}" rx="5" fill="${active ? SEL : '#E4E4E7'}"/>`;
       s += `<text x="${l.x + 8}" y="${l.y + 15}" font-size="11" font-weight="500" font-family="Inter, system-ui, sans-serif" fill="${active ? '#fff' : '#3F3F46'}">${escapeHTML(clip(n.name, l.w - 16))}</text>`;
     } else {
-      s += `<text x="${l.x}" y="${l.y + 12}" font-size="11" font-weight="500" font-family="Inter, system-ui, sans-serif" fill="${active ? SEL : '#6B6B6B'}">${escapeHTML(clip(l.text, l.maxW))}</text>`;
+      s += `<text x="${l.x}" y="${l.y + 12}" font-size="11" font-weight="500" font-family="Inter, system-ui, sans-serif" fill="${l.comp ? COMPONENT : active ? SEL : '#808080'}">${escapeHTML(l.comp + clip(l.text, l.maxW - (l.comp ? 14 : 0)))}</text>`;
     }
   }
 
@@ -272,6 +294,40 @@ export function renderOverlay(editor) {
   if (o.pencil && o.pencil.length > 1) {
     const pts = o.pencil.map((p) => editor.toScreen(p));
     s += `<polyline points="${poly(pts)}" fill="none" stroke="#111" stroke-width="${Math.max(1, (o.pencilWidth || 2) * store.view.zoom)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  // components and their instances get their own selection color (our black, not Figma's purple)
+  if (store.selection.length && store.selection.every((id) => inComponent(store, id))) s = s.split(SEL).join(COMPONENT);
+  return s;
+}
+
+function inComponent(store, id) {
+  let n = store.get(id);
+  while (n) { if (n.component) return true; n = n.parent ? store.get(n.parent) : null; }
+  return false;
+}
+
+/** Blue noodles from layers with interactions to their destination frames, like Figma's Prototype tab. */
+function connections(editor) {
+  const store = editor.store;
+  let s = '';
+  const start = store.doc.page.flowStart && store.get(store.doc.page.flowStart);
+  if (start) {
+    const c = editor.toScreen(store.worldCorners(start.id)[0]);
+    s += `<g><rect x="${c.x}" y="${c.y - 40}" width="92" height="18" rx="4" fill="${SEL}"/><text x="${c.x + 6}" y="${c.y - 27}" font-size="11" font-weight="500" font-family="Inter, system-ui, sans-serif" fill="#fff">▶ Flow 1</text></g>`;
+  }
+  for (const id of store.allIds()) {
+    const n = store.get(id);
+    for (const r of n.reactions || []) {
+      const dest = r.dest && store.get(r.dest);
+      if (!dest || !store.doc.root.includes(dest.id)) continue;
+      const a = store.worldBox(id), b = store.worldBox(dest.id);
+      const p1 = editor.toScreen({ x: a.x + a.w, y: a.y + a.h / 2 });
+      const p2 = editor.toScreen({ x: b.x, y: b.y + Math.min(b.h / 2, 40) });
+      const sel = store.selection.includes(id);
+      const dx = Math.max(40, Math.abs(p2.x - p1.x) / 2);
+      s += `<path d="M${p1.x} ${p1.y}C${p1.x + dx} ${p1.y} ${p2.x - dx} ${p2.y} ${p2.x - 6} ${p2.y}" fill="none" stroke="${SEL}" stroke-width="${sel ? 2 : 1.5}" opacity="${sel ? 1 : 0.7}"/>`;
+      s += `<circle cx="${p1.x}" cy="${p1.y}" r="4" fill="#fff" stroke="${SEL}" stroke-width="2"/><path d="M${p2.x - 7} ${p2.y - 5}L${p2.x} ${p2.y}L${p2.x - 7} ${p2.y + 5}Z" fill="${SEL}"/>`;
+    }
   }
   return s;
 }

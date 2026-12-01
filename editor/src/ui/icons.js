@@ -3,6 +3,17 @@
 const s = (body, vb = 16) => `<svg width="${vb}" height="${vb}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  slice: s('<path d="M4 1.5v10.5h10.5M1.5 4H12v10.5"/><path d="M9.5 6.5l-3 3" stroke-dasharray="1.2 1.4"/>'),
+  brush: s('<path d="M13.6 2.4c-1.6.4-5.6 4.3-6.7 5.9l1 1c1.6-1.1 5.5-5.1 5.7-6.9zM6.3 9c-1.5 0-2.4.9-2.4 2.3 0 .9-.5 1.6-1.4 1.9 2.8 1 5.3.1 5.4-2.6z"/>'),
+  textpath: s('<path d="M2 12.5c3-5 9-5 12 0" stroke-dasharray="1.4 1.6"/><path d="M5 3h6M8 3v6.5"/>'),
+  braces: s('<path d="M6 2.5c-1.4 0-2 .6-2 1.8v1.8c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.8c0 1.2.6 1.8 2 1.8M10 2.5c1.4 0 2 .6 2 1.8v1.8c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.8c0 1.2-.6 1.8-2 1.8"/>'),
+  spec: s('<rect x="3" y="1.5" width="10" height="13" rx="1.5"/><path d="M5.5 5h5M5.5 7.5h5M5.5 10h3"/>'),
+  actions: s('<path d="M4.5 1.8l2.7 2.7-2.7 2.7-2.7-2.7z"/><circle cx="11.5" cy="4.5" r="2.6"/><rect x="2" y="9" width="5" height="5" rx="1"/><path d="M11.5 9v5M9 11.5h5"/>'),
+  drawMode: s('<path d="M3 12.5c1.5-3 3.5-6.5 5.2-6.5 1.3 0-.8 4.4.5 4.4 1 0 2-2.9 3-2.9.8 0 .3 2.8 1.3 2.8"/>'),
+  designMode: s('<rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 5.5h12M5.5 5.5V14"/><path d="M8.5 8l4 1.8-1.8.5-.6 1.8z" fill="currentColor" stroke-width="0.8"/>'),
+  devModeCode: s('<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3L7 13"/>'),
+  search: s('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/>'),
+  imageVideo: s('<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="6" cy="6.5" r="1.3"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/>'),
   move: s('<path d="M3.5 2.5l9 5-4.2 1.1-1.8 4.2z"/>'),
   hand: s('<path d="M5.5 8V3.8a1 1 0 0 1 2 0V7.5M7.5 7V2.8a1 1 0 0 1 2 0V7.5M9.5 7.2V3.8a1 1 0 0 1 2 0V9c0 2.8-1.8 4.5-4.2 4.5-1.6 0-2.6-.7-3.5-2L2.4 9.3a1 1 0 0 1 1.6-1.2L5.5 9.7"/>'),
   scale: s('<path d="M2.5 13.5h6v-6h-6zM9 7l4.5-4.5M10 2.5h3.5V6"/>'),
@@ -75,9 +86,32 @@ export const ICONS = {
   keyboard: s('<rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.5h.5M6.5 6.5H7M9 6.5h.5M11.5 6.5h.5M4.5 9.5h7"/>'),
   check: s('<path d="M3 8.5l3 3 7-7"/>'),
   code: s('<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/>'),
+  component: s('<path d="M8 1.8l2.2 2.2L8 6.2 5.8 4zM8 9.8l2.2 2.2L8 14.2 5.8 12zM4 5.8l2.2 2.2L4 10.2 1.8 8zM12 5.8l2.2 2.2-2.2 2.2L9.8 8z"/>'),
+  instance: s('<path d="M8 2.2L13.8 8 8 13.8 2.2 8z"/>'),
+  componentSet: s('<path d="M8 1.8l2.2 2.2L8 6.2 5.8 4zM8 9.8l2.2 2.2L8 14.2 5.8 12zM4 5.8l2.2 2.2L4 10.2 1.8 8zM12 5.8l2.2 2.2-2.2 2.2L9.8 8z" stroke-dasharray="1.5 1.5"/>'),
+  union: s('<path d="M2.5 2.5h7v4h4v7h-7v-4h-4z"/>'),
+  subtract: s('<path d="M2.5 2.5h7v4h-3v3h-4z"/><path d="M6.5 6.5h7v7h-7z" stroke-dasharray="1.5 1.5"/>'),
+  intersect: s('<path d="M2.5 2.5h7v7h-7zM6.5 6.5h7v7h-7z" stroke-dasharray="1.5 1.5"/><path d="M6.5 6.5h3v3h-3z" fill="currentColor"/>'),
+  exclude: s('<path d="M2.5 2.5h7v4h-3v3h-4zM9.5 6.5h4v7h-7v-4h3z"/>'),
+  mask: s('<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/>'),
+  play: s('<path d="M5 3.5l7 4.5-7 4.5z"/>'),
+  devMode: s('<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/>'),
+  sparkle: s('<path d="M8 2l1.4 4.6L14 8l-4.6 1.4L8 14l-1.4-4.6L2 8l4.6-1.4z"/>'),
+  ruler: s('<path d="M2 11l9-9 3 3-9 9zM5 8l1.5 1.5M7 6l1 1M9 4l1.5 1.5"/>'),
+  grid: s('<path d="M2.5 2.5h11v11h-11zM6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11"/>'),
+  columns: s('<path d="M3 2.5v11M6.5 2.5v11M9.5 2.5v11M13 2.5v11"/>'),
+  rows: s('<path d="M2.5 3h11M2.5 6.5h11M2.5 9.5h11M2.5 13h11"/>'),
+  minimize: s('<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/>'),
+  more: s('<circle cx="3.5" cy="8" r=".8" fill="currentColor"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="12.5" cy="8" r=".8" fill="currentColor"/>'),
+  target: s('<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/>'),
 };
 
 export const LAYER_ICON = (n) => {
+  if (n.component?.kind === 'main') return ICONS.component;
+  if (n.component?.kind === 'set') return ICONS.componentSet;
+  if (n.component?.kind === 'instance') return ICONS.instance;
+  if (n.isMask) return ICONS.mask;
+  if (n.type === 'group' && n.boolean) return ICONS[n.boolean] || ICONS.union;
   if (n.type === 'frame' && n.layout) return n.layout.mode === 'horizontal' ? ICONS.layoutH : ICONS.layoutV;
   return { frame: ICONS.frame, section: ICONS.section, group: ICONS.group, rect: ICONS.rect, ellipse: ICONS.ellipse, line: ICONS.line, arrow: ICONS.arrow, polygon: ICONS.polygon, star: ICONS.star, vector: ICONS.vector, text: ICONS.text, image: ICONS.image, code: ICONS.code }[n.type] || ICONS.rect;
 };

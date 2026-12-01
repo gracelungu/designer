@@ -89,6 +89,12 @@ export declare class Editor {
   viewRect(): { x: number; y: number; w: number; h: number };
   pickImages(): void;
   showShortcuts?: () => void;
+  viewOptions: Record<string, boolean>;
+  setViewOption(key: string, value?: boolean): void;
+  /** Toolbar mode, like Figma's switcher. */
+  mode: 'design' | 'draw';
+  setMode(mode: 'design' | 'draw'): void;
+  ui(action: string, detail?: Record<string, unknown>): void;
 }
 export declare const TOOL_INFO: Record<string, { label: string; key: string }>;
 export declare function emptyDoc(): any;
@@ -99,9 +105,9 @@ export declare function shadow(kind?: string): any;
 export declare function defaultLayout(mode?: string): any;
 export declare const FRAME_PRESETS: any[];
 export declare const commands: Record<string, (...args: any[]) => any>;
-export declare class Toolbar { constructor(editor: Editor, el: HTMLElement, opts?: { onAskAI?: (btn?: HTMLElement) => void }); }
+export declare class Toolbar { constructor(editor: Editor, el: HTMLElement, opts?: { onAskAI?: (btn?: HTMLElement, text?: string) => void; onDevMode?: () => void; devMode?: () => boolean }); update(): void; openActions(): void; }
 export declare class LayersPanel { constructor(editor: Editor, el: HTMLElement); }
-export declare class PropertiesPanel { constructor(editor: Editor, el: HTMLElement, opts?: { layers?: LayersPanel }); tab: string; }
+export declare class PropertiesPanel { constructor(editor: Editor, el: HTMLElement, opts?: { layers?: LayersPanel; tabs?: string[] }); tab: string; }
 export declare function bindShortcuts(editor: Editor, opts?: { layers?: LayersPanel; onShortcuts?: () => void; onAskAI?: () => void }): { getClipboard(): unknown; unbind(): void };
 export declare const SHORTCUTS: [string, [string, string][]][];
 export declare function showMenu(items: any[], x: number, y: number, opts?: any): void;
@@ -110,3 +116,14 @@ export declare function download(name: string, content: string, type?: string): 
 export declare function cssFor(store: Store, n: EditorNode): string;
 export declare function exportSVG(store: Store, ids: string[]): string;
 export declare function pinTarget(store: Store, chain: string[] | null): string | null;
+export declare class PagesPanel { constructor(editor: Editor, el: HTMLElement); }
+export declare class AssetsPanel { constructor(editor: Editor, el: HTMLElement, opts?: { extra?: HTMLElement }); }
+export declare class Presenter { constructor(editor: Editor); open(startId?: string): boolean; close(): void; }
+export declare function mainMenu(editor: Editor, opts?: { file?: any[]; help?: any[] }): any[];
+export declare function zoomMenu(editor: Editor): any[];
+export declare function contextMenu(editor: Editor, opts?: any): any[];
+export declare function actions(editor: Editor): Record<string, { label: string; key: string; run: () => void; enabled: () => boolean }>;
+export declare function setTheme(theme: 'light' | 'dark' | 'system'): void;
+export declare const figma: Record<string, any>;
+export declare function exportImage(store: Store, ids: string[], opts?: { scale?: number; format?: 'PNG' | 'JPG' | 'SVG' }): Promise<Blob | null>;
+export declare function copyAsPNG(store: Store, ids?: string[]): Promise<boolean>;

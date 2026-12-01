@@ -4,11 +4,12 @@
 import * as G from './geometry.js';
 import { createNode, isContainer, uid, TYPE_LABEL } from './model.js';
 import { layoutTree } from './layout.js';
+import { ensurePages, syncInstances } from './figma.js';
 
 const HISTORY_LIMIT = 200;
 
 export function emptyDoc() {
-  return { version: 1, name: 'Untitled', nodes: {}, root: [], comments: [], page: { name: 'Page 1', background: '#F5F5F5' } };
+  return ensurePages({ version: 1, name: 'Untitled', nodes: {}, root: [], comments: [], page: { name: 'Page 1', background: '#F5F5F5', guides: [] } });
 }
 
 export class Store {
@@ -182,7 +183,7 @@ export class Store {
     return true;
   }
   load(doc, assets = {}) {
-    this.doc = doc;
+    this.doc = ensurePages(doc);
     this.assets = assets;
     this.selection = [];
     this.undoStack = [];
@@ -305,6 +306,7 @@ export class Store {
   /** Measures text, runs auto layout, and refits groups. Call after edits. */
   finalize() {
     const nodes = this.doc.nodes;
+    syncInstances(this);
     if (this.measureText) {
       for (const id in nodes) {
         const n = nodes[id];
@@ -324,6 +326,10 @@ export class Store {
     }
     this.fitGroups();
     layoutTree(this);
+    if (syncInstances(this)) {
+      this.fitGroups();
+      layoutTree(this);
+    }
     this.fitGroups();
   }
   fitGroups() {

@@ -45,7 +45,7 @@ export class LayersPanel {
       // reveal selected layers
       for (const id of store.selection) for (const a of store.ancestors(id)) this.expanded.add(a.id);
     }
-    const sig = JSON.stringify([store.selection, store.hover, [...this.expanded], this.rows().map((r) => [r.n.id, r.n.name, r.n.visible, r.n.locked, r.n.type, !!r.n.layout, r.n.layout?.mode, r.depth, !!(r.n.children && r.n.children.length)])]);
+    const sig = JSON.stringify([store.selection, store.hover, [...this.expanded], this.rows().map((r) => [r.n.id, r.n.name, r.n.visible, r.n.locked, r.n.type, !!r.n.layout, r.n.layout?.mode, r.n.component?.kind, r.n.isMask, r.n.boolean, !!r.n.src, r.depth, !!(r.n.children && r.n.children.length)])]);
     if (sig === this._sig) return;
     this._sig = sig;
     const list = h('div', { class: 'dz-layer-list', role: 'tree' });
@@ -67,7 +67,7 @@ export class LayersPanel {
     const inSelected = !selected && store.selection.some((s) => store.isAncestor(s, n.id));
     const hasKids = n.children && n.children.length > 0;
     const row = h('div', {
-      class: `dz-layer${selected ? ' sel' : ''}${inSelected ? ' sub' : ''}${store.hover === n.id ? ' hover' : ''}${!n.visible ? ' hidden' : ''}${isTop(n) ? ' top' : ''}`,
+      class: `dz-layer${selected ? ' sel' : ''}${inSelected ? ' sub' : ''}${store.hover === n.id ? ' hover' : ''}${!n.visible ? ' hidden' : ''}${isTop(n) ? ' top' : ''}${n.component || n.src ? ' comp' : ''}`,
       'data-id': n.id, role: 'treeitem', draggable: 'true', 'aria-selected': selected ? 'true' : 'false',
       style: { paddingLeft: 6 + depth * 14 + 'px' },
     });

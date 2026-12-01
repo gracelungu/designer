@@ -15,6 +15,8 @@ export function snapTargets(store, parentId, excludeIds) {
     boxes.push(store.worldBox(id));
     // also the children of top-level frames, so things line up with content
   }
+  // ruler guides snap like edges on their own axis
+  for (const g of store.doc.page?.guides || []) boxes.push(g.axis === 'x' ? { x: g.pos, y: NaN, w: 0, h: 0 } : { x: NaN, y: g.pos, w: 0, h: 0 });
   if (parentId && !ex.has(parentId)) {
     const p = store.get(parentId);
     if (p && p.type !== 'group') boxes.push(store.worldBox(parentId));
@@ -67,8 +69,8 @@ export function guidesFor(box, targets) {
     for (const t of targets) {
       if (lines(t).x.some((x) => Math.abs(x - v) < eps)) {
         hit = true;
-        y1 = Math.min(y1, t.y, box.y);
-        y2 = Math.max(y2, t.y + t.h, box.y + box.h);
+        y1 = Math.min(y1, isNaN(t.y) ? box.y : t.y, box.y);
+        y2 = Math.max(y2, isNaN(t.y) ? box.y : t.y + t.h, box.y + box.h);
       }
     }
     if (hit) out.push({ x1: v, y1, x2: v, y2 });
@@ -78,8 +80,8 @@ export function guidesFor(box, targets) {
     for (const t of targets) {
       if (lines(t).y.some((y) => Math.abs(y - v) < eps)) {
         hit = true;
-        x1 = Math.min(x1, t.x, box.x);
-        x2 = Math.max(x2, t.x + t.w, box.x + box.w);
+        x1 = Math.min(x1, isNaN(t.x) ? box.x : t.x, box.x);
+        x2 = Math.max(x2, isNaN(t.x) ? box.x : t.x + t.w, box.x + box.w);
       }
     }
     if (hit) out.push({ x1, y1: v, x2, y2: v });

@@ -382,6 +382,108 @@ const press = async (k) => { await page.keyboard.press(k); await page.waitForTim
     assert(s.nodes[s.sel[0]].type === 'star', 'star');
   });
 
+
+  await check('Alt+Mod+K makes a component; instances follow the main', async () => {
+    await press('Escape'); await press('r');
+    await drag(await canvasPoint(300, 600), await canvasPoint(380, 660));
+    await press('Alt+' + MOD + '+k');
+    const s = await store();
+    const main = s.nodes[s.sel[0]];
+    assert(main.component && main.component.kind === 'main', 'not a component');
+    const inst = await S(async (id) => { const F = await import('/src/core/figma.js'); return F.createInstance(window.designer.store, id); }, main.id);
+    await S(([id]) => { const st = window.designer.store; const m = st.get(id); st.checkpoint(); st.get(m.children[0]).fills = [{ type: 'solid', color: '#FF0000', opacity: 1 }]; st.commit(); }, [main.id]);
+    const i = await node(inst);
+    const kid = await node(i.children[0]);
+    assert(i.component.kind === 'instance', 'no instance');
+    assert(JSON.stringify(kid.fills).includes('FF0000'), 'instance did not follow main: ' + JSON.stringify(kid.fills));
+  });
+
+  await check('Pages: add and switch keeps each page\'s layers', async () => {
+    const before = (await store()).root.length;
+    await S(async () => (await import('/src/core/figma.js')).addPage(window.designer.store, 'Page 2'));
+    assert((await store()).root.length === 0, 'new page not empty');
+    const pages = await S(async () => (await import('/src/core/figma.js')).pages(window.designer.store).map((p) => p.id));
+    await S(async (id) => (await import('/src/core/figma.js')).switchPage(window.designer.store, id), pages[0]);
+    assert((await store()).root.length === before, 'first page lost layers');
+  });
+
+  await check('Shift+R toggles rulers', async () => {
+    await page.mouse.click(5, 300);
+    await press('Shift+r');
+    assert(await page.locator('.dz-rulers.on').count() === 1, 'rulers off');
+    await press('Shift+r');
+    assert(await page.locator('.dz-rulers.on').count() === 0, 'rulers stuck on');
+  });
+
+
+  await check('Toolbar has Figma\'s groups and the Draw / Design / Dev Mode switcher', async () => {
+    const groups = await page.locator('.dz-tb-more').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    assert(JSON.stringify(groups) === JSON.stringify(['Move tools', 'Region tools', 'Shape tools', 'Creation tools', 'Type tools', 'Code tools']), 'groups ' + groups);
+    assert(await page.locator('.dz-tb-mode').count() === 3, 'modes');
+    await page.locator('[data-mode="draw"]').click();
+    await page.waitForTimeout(60);
+    assert(await page.locator('.dz-tb-art-btn').count() === 3, 'no illustration tools in Draw mode');
+    await page.locator('.dz-tb-art-btn[data-tool="brush"]').click();
+    await page.waitForTimeout(40);
+    assert((await store()).tool === 'brush', 'brush not picked');
+    const vr = await S(() => window.designer.viewRect());
+    await drag(await canvasPoint(vr.x + 60, vr.y + 60), await canvasPoint(vr.x + 160, vr.y + 120), { steps: 12 });
+    const s = await store();
+    const n = s.nodes[s.sel[0]];
+    assert(n && n.type === 'vector' && n.strokeWidth === 8, 'no brush stroke');
+    assert(await page.locator('.dz-ctxbar.on').count() === 1, 'no selection bar in Draw mode');
+    await page.locator('[data-mode="design"]').click();
+    await page.waitForTimeout(60);
+    assert(await page.locator('.dz-tb-art-btn').count() === 0, 'still in Draw mode');
+  });
+
+  await check('S draws a slice that renders nothing and exports its area', async () => {
+    await page.mouse.click(5, 300);
+    await press('Escape');
+    await press('s');
+    const vr = await S(() => window.designer.viewRect());
+    await drag(await canvasPoint(vr.x + 200, vr.y + 200), await canvasPoint(vr.x + 300, vr.y + 260));
+    const s = await store();
+    const n = s.nodes[s.sel[0]];
+    assert(n && n.type === 'slice' && n.fills.length === 0, 'no slice');
+    const size = await S(async (id) => { const E = await import('/src/render/export.js'); const b = await E.exportImage(window.designer.store, [id], { format: 'PNG' }); return b && b.size; }, n.id);
+    assert(size > 0, 'slice export empty');
+    await press('Delete');
+  });
+
+  await check('Text on path follows an ellipse; Spec (D) drops a spec card', async () => {
+    await press('o');
+    const vr = await S(() => window.designer.viewRect());
+    await drag(await canvasPoint(vr.x + 400, vr.y + 100), await canvasPoint(vr.x + 520, vr.y + 220));
+    await S(() => window.designer.setTool('textpath'));
+    const q = await canvasPoint(vr.x + 460, vr.y + 100);
+    await page.mouse.click(q.x, q.y);
+    let s = await store();
+    const t = s.nodes[s.sel[0]];
+    assert(t && t.type === 'text' && t.textPath && t.textPath.startsWith('M'), 'no text on path');
+    assert(await page.locator(`.dz-scene textPath`).count() >= 1, 'textPath not rendered');
+    await page.mouse.click(5, 300);
+    await press('Escape');
+    await press('d');
+    const r = await canvasPoint(vr.x + 40, vr.y + 300);
+    await page.mouse.click(r.x, r.y);
+    s = await store();
+    const card = s.nodes[s.sel[0]];
+    assert(card && card.spec && card.children.length === 4, 'no spec card');
+  });
+
+  await check('Cmd/Ctrl+K opens the Actions panel and runs a search result', async () => {
+    await page.mouse.click(5, 300);
+    await press(MOD + '+k');
+    assert(await page.locator('.dz-actions').count() === 1, 'no actions panel');
+    await page.keyboard.type('rulers');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(60);
+    assert(await page.locator('.dz-actions').count() === 0, 'panel stayed open');
+    assert(await page.locator('.dz-rulers.on').count() === 1, 'rulers not toggled from actions');
+    await press('Shift+r');
+  });
+
   await shot('after-tests');
   await browser.close();
   server.close();

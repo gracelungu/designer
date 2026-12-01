@@ -10,6 +10,7 @@ import { setBox } from '../core/transform.js';
 import { defaultLayout } from '../core/layout.js';
 import { exportSVG } from '../render/scene.js';
 import { cssFor } from './inspect.js';
+import { figmaSections } from './properties-figma.js';
 
 const fmt = (v, p = 2) => {
   if (typeof v !== 'number' || !isFinite(v)) return '';
@@ -36,10 +37,11 @@ function evalNumber(raw) {
 }
 
 export class PropertiesPanel {
-  constructor(editor, el, { layers } = {}) {
+  constructor(editor, el, { layers, tabs } = {}) {
     this.editor = editor;
     this.el = el;
     this.layers = layers;
+    this.opts = { tabs };
     this.tab = 'design';
     this.ui = { corners: false, padding: false };
     el.classList.add('dz-props');
@@ -47,26 +49,22 @@ export class PropertiesPanel {
     this.body = h('div', { class: 'dz-props-body' });
     el.append(this.head, this.body);
     this.renderTabs();
-    editor.store.on((ch) => this.refresh(ch));
+    editor.store.on((ch) => { if (ch.has('view') && this.zoomLabel) this.zoomLabel.textContent = `${Math.round(editor.store.view.zoom * 100)}%`; this.refresh(ch); });
     this.refresh(new Set(['doc']));
   }
   get store() { return this.editor.store; }
   nodes() { return this.store.selected(); }
 
   renderTabs() {
-    this.head.replaceChildren(
-      ...['design', 'inspect'].map((t) => h('button', {
-        class: 'dz-tab' + (this.tab === t ? ' on' : ''),
-        onclick: () => { this.tab = t; this.renderTabs(); this._sig = null; this.refresh(new Set(['doc'])); },
-      }, t === 'design' ? 'Design' : 'Inspect')),
-    );
+    this.head.replaceChildren(...this.tabsRow());
   }
 
   signature() {
     const s = this.store;
     return JSON.stringify([
-      this.tab, s.tool === 'frame' ? 'frame' : '', s.selection, this.ui,
+      this.tab, s.tool === 'frame' ? 'frame' : '', s.selection, this.ui, s.doc.pageId, s.doc.page.flowStart,
       this.nodes().map((n) => [
+        n.component, n.isMask, n.boolean, (n.grids || []).map((g) => [g.type, g.align, g.visible]), (n.exports || []).length, n.reactions, (n.fills || []).map((f) => f.stops?.length),
         n.type, (n.fills || []).map((f) => f.type), (n.strokes || []).length, (n.effects || []).map((e) => e.type),
         n.layout ? [n.layout.mode, n.layout.primary === 'space-between'] : null, !!n.radii, n.parent && s.get(n.parent)?.layout ? 1 : 0,
         n.parent ? s.get(n.parent)?.type : null, n.absolute, n.sizing, n.text && n.text.autoResize,
@@ -89,7 +87,7 @@ export class PropertiesPanel {
   build() {
     const scroll = this.body.scrollTop;
     this.binders = [];
-    const content = this.tab === 'inspect' ? this.inspect() : this.design();
+    const content = this.tab === 'inspect' ? this.inspect() : this.tab === 'prototype' ? this.prototype() : this.design();
     this.body.replaceChildren(...content);
     this.body.scrollTop = scroll;
   }
@@ -240,7 +238,7 @@ export class PropertiesPanel {
     const row = h('div', { class: 'dz-color' }, swatch, hex);
     if (opacity) {
       row.append(this.num({
-        label: '', title: 'Opacity', suffix: '%', min: 0, max: 100, width: '52px',
+        label: '', title: 'Opacity', suffix: '%', min: 0, max: 100, width: '46px',
         targets: () => [0], getOne: () => { const o = opacity(); return o === 'mixed' ? 'mixed' : Math.round(o * 100); },
         setOne: (_, v) => setOpacity(v / 100),
       }));
@@ -257,18 +255,21 @@ export class PropertiesPanel {
     if (!nodes.length) return this.pagePanel();
     const out = [];
     out.push(this.header(nodes));
+    out.push(this.componentSection(nodes));
     out.push(this.alignRow());
     out.push(this.positionSection(nodes));
     out.push(this.layoutSection(nodes));
     if (nodes.length === 1 && nodes[0].type === 'frame') out.push(this.autoLayoutSection(nodes[0]));
+    out.push(this.guidesSection(nodes));
     out.push(this.appearanceSection(nodes));
     if (nodes.every((n) => n.type === 'text')) out.push(this.textSection(nodes));
     if (nodes.every((n) => n.type !== 'group')) {
       if (!nodes.some((n) => isLine(n))) out.push(this.paintSection(nodes, 'fills'));
       out.push(this.paintSection(nodes, 'strokes'));
     }
+    out.push(this.selectionColorsSection(nodes));
     out.push(this.effectsSection(nodes));
-    out.push(this.exportSection(nodes));
+    out.push(this.exportSettingsSection(nodes));
     return out.filter(Boolean);
   }
 
@@ -306,9 +307,11 @@ export class PropertiesPanel {
   header(nodes) {
     const store = this.store;
     const types = [...new Set(nodes.map((n) => n.type))];
-    const title = nodes.length === 1 ? (nodes[0].type === 'frame' && nodes[0].layout ? 'Auto layout' : TYPE_LABEL[nodes[0].type]) : types.length === 1 ? `${nodes.length} ${TYPE_LABEL[types[0]].toLowerCase()}s` : `${nodes.length} layers`;
-    const row = h('div', { class: 'dz-header' }, h('span', { class: 'dz-header-title' }, title));
-    if (nodes.length === 1 && nodes[0].type === 'frame') {
+    const one = nodes.length === 1 ? nodes[0] : null;
+    const compLabel = one && { main: 'Component', instance: 'Instance', set: 'Component set' }[one.component?.kind];
+    const title = one ? (compLabel || (one.boolean ? 'Boolean group' : one.isMask ? 'Mask' : one.type === 'frame' && one.layout ? 'Auto layout' : TYPE_LABEL[one.type])) : types.length === 1 ? `${nodes.length} ${TYPE_LABEL[types[0]].toLowerCase()}s` : `${nodes.length} layers`;
+    const row = h('div', { class: 'dz-header' + (compLabel ? ' comp' : '') }, h('span', { class: 'dz-header-title' }, title));
+    if (nodes.length === 1 && nodes[0].type === 'frame' && !nodes[0].component) {
       const n = nodes[0];
       const opts = [{ value: '', label: 'Resize to…' }, ...FRAME_PRESETS.map((g) => ({ group: g.group, items: g.items.map((p) => ({ value: `${p.w}x${p.h}`, label: `${p.name}  ${p.w}×${p.h}` })) }))];
       row.append(this.select(opts, {
@@ -323,10 +326,7 @@ export class PropertiesPanel {
         },
       }));
     }
-    if (nodes.length > 1 || nodes[0].type !== 'frame') {
-      row.append(this.iconToggle(ICONS.flipH, 'Flip horizontal (Shift+H)', () => false, () => C.flip(store, 'x')));
-      row.append(this.iconToggle(ICONS.flipV, 'Flip vertical (Shift+V)', () => false, () => C.flip(store, 'y')));
-    }
+    row.append(h('span', { class: 'dz-header-acts' }, ...this.headerActions(nodes)));
     return row;
   }
 
@@ -371,7 +371,9 @@ export class PropertiesPanel {
         this.num({ icon: ICONS.rotate, title: 'Rotation', suffix: '°', targets: T,
           getOne: (n) => (isLine(n) ? -n.rotation : -n.rotation) || 0,
           setOne: (n, v) => { n.rotation = ((-v + 540) % 360) - 180; } }),
-        h('span'),
+        h('div', { class: 'dz-seg' },
+          this.iconToggle(ICONS.flipH, 'Flip horizontal (Shift+H)', () => false, () => C.flip(store, 'x')),
+          this.iconToggle(ICONS.flipV, 'Flip vertical (Shift+V)', () => false, () => C.flip(store, 'y'))),
       ));
     }
     const parent = nodes.length === 1 ? this.container(nodes[0]) : null;
@@ -549,6 +551,9 @@ export class PropertiesPanel {
       this.iconToggle(nodes.every((n) => n.visible) ? ICONS.eye : ICONS.eyeOff, 'Show/hide (Shift+Ctrl+H)', () => !nodes.every((n) => n.visible), () => C.toggle(store, 'visible')),
       h('span')));
     rows.pop();
+    rows.push(this.select([['pass-through', 'Pass through'], ['normal', 'Normal'], ['darken', 'Darken'], ['multiply', 'Multiply'], ['color-burn', 'Color burn'], ['lighten', 'Lighten'], ['screen', 'Screen'], ['color-dodge', 'Color dodge'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['hard-light', 'Hard light'], ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Color'], ['luminosity', 'Luminosity']].map(([value, label]) => ({ value, label })), {
+      title: 'Blend mode', get: () => { const v = this.nodes().map((n) => n.blend || 'pass-through'); return same(v) ? v[0] : 'mixed'; }, set: (v) => this.nodes().forEach((n) => { n.blend = v; }),
+    }));
     return this.section('Appearance', [...acts, this.iconToggle(nodes.every((n) => n.visible) ? ICONS.eye : ICONS.eyeOff, 'Show or hide', () => false, () => C.toggle(store, 'visible'))], ...rows);
   }
 
@@ -564,7 +569,7 @@ export class PropertiesPanel {
     const ls = this.num({ label: 'LS', title: 'Letter spacing', suffix: '%', step: 0.5, targets: T, getOne: (n) => n.text.letterSpacing, setOne: (n, v) => { n.text.letterSpacing = v; } });
     const tg = (icon, title, k, v) => this.iconToggle(icon, title, () => tval(k) === v, () => store.transact(() => tset(k, v)));
     const decoTg = (icon, title, k) => this.iconToggle(icon, title, () => tval(k) === true, () => store.transact(() => tset(k, tval(k) !== true)));
-    return this.section('Text', null,
+    return this.section('Typography', null,
       family,
       h('div', { class: 'dz-grid2' }, weight, size),
       h('div', { class: 'dz-grid2' }, lh, ls),
@@ -630,7 +635,9 @@ export class PropertiesPanel {
     const del = h('button', { class: 'dz-icon-btn', title: 'Remove', html: ICONS.minus,
       onclick: () => store.transact(() => all().forEach((n) => n[key].splice(i, 1))) });
     let main;
-    if (p.type === 'image') {
+    if (p.type === 'linear' || p.type === 'radial') {
+      main = this.gradientRow(key, i, p);
+    } else if (p.type === 'image') {
       const url = p.asset && store.assets[p.asset];
       main = h('div', { class: 'dz-color' },
         h('span', { class: 'dz-thumb', style: { backgroundImage: url ? `url(${url})` : 'none' } }),
@@ -642,13 +649,7 @@ export class PropertiesPanel {
         opacity: () => get('opacity'), setOpacity: (o) => set('opacity', o),
       });
     }
-    const typeSel = key === 'fills' ? h('button', {
-      class: 'dz-icon-btn' + (p.type === 'image' ? ' on' : ''), title: p.type === 'image' ? 'Use a solid colour' : 'Use an image', 'aria-label': 'Toggle image fill', html: ICONS.image,
-      onclick: () => {
-        if (p.type === 'image') { store.transact(() => all().forEach((n) => { n.fills[i] = solid('#D9D9D9'); })); return; }
-        this.chooseImage((id) => store.transact(() => all().forEach((n) => { n.fills[i] = { type: 'image', asset: id, fit: 'fill', opacity: 1, visible: true }; })));
-      },
-    }) : null;
+    const typeSel = this.paintTypeButton(key, i, p);
     return h('div', { class: 'dz-paint' + (p.visible === false ? ' off' : '') }, h('div', { class: 'dz-paint-main' }, main), typeSel, eye, del);
   }
 
@@ -721,6 +722,8 @@ export class PropertiesPanel {
     });
   }
 }
+
+Object.assign(PropertiesPanel.prototype, figmaSections);
 
 /** Adds a device frame next to existing content, like picking a preset in Figma. */
 export function createPresetFrame(editor, p) {

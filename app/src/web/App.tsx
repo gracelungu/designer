@@ -2,24 +2,24 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { Capabilities, ClaudeInstall, ComponentEntry, ProjectInfo, SetupState, VisualReview } from '../shared/protocol';
 import { api, socket } from './api';
 import { chatReducer, initialChat } from './store';
-import { Chat, Menu, Spark, type CanvasContext, type Prefs } from './components/Chat';
+import { Chat, Spark, type CanvasContext, type Prefs } from './components/Chat';
 import { Changes } from './components/Changes';
 import { ClaudePanel, SessionsPanel } from './components/ClaudePanel';
 import { FigmaImport } from './components/FigmaImport';
 import { ProjectPicker } from './components/ProjectPicker';
 import { DesignPanel } from './components/DesignPanel';
-import { CodePanel, RenderedStyles, useCanvasTick } from './components/CodePanel';
+import { CodePanel, RenderedStyles } from './components/CodePanel';
 import { ComponentsPanel } from './components/ComponentsPanel';
 import { LayerTokens } from './components/LayerTokens';
 import { useTokenReport } from './tokens';
 import { SetupCard } from './components/SetupCard';
 import { canvasHost, reconnectLive, type CanvasHost } from './canvas/host';
-import { Onboarding, type StartChoice } from './components/Onboarding';
+import type { StartChoice } from './components/Onboarding';
 import { UpdatePill } from './components/UpdatePill';
 import { SyncBar, SyncPanel } from './components/SyncPanel';
 import { SyncController } from './sync/controller';
 import { CommentsPanel } from './components/CommentsPanel';
-import { download } from '../../../editor/src/index.js';
+import { download, mainMenu, showMenu } from '../../../editor/src/index.js';
 import { ReviewViewer, SendForReview, VisualChanges } from './components/VisualReview';
 import { useTeamSync } from './sync/team';
 import { VersionsPanel } from './components/Versions';
@@ -44,18 +44,16 @@ const Logo = () => (
 
 export function App() {
   const [status, setStatus] = useState<Status>();
-  const [start, setStart] = useState<StartChoice>();
+  const [start] = useState<StartChoice>();
   useEffect(() => {
     void api<Status>('/api/status').then(setStatus);
   }, []);
+  // Designer opens straight into the canvas, like a new Figma file. Opening a project, importing from
+  // Figma and the real-component flow live in the main menu and the file menu instead of a welcome screen.
+  useEffect(() => {
+    if (status && !status.onboarded) void api('/api/onboarding', { startedWith: 'blank' }).catch(() => undefined);
+  }, [status]);
   if (!status) return <div className="welcome">Starting Designer…</div>;
-  if (!status.onboarded)
-    return (
-      <Onboarding demo={status.demo} home={status.home} onDone={(choice, project) => {
-        setStart(choice);
-        setStatus({ ...status, project: project ?? status.project, onboarded: true });
-      }} />
-    );
   return <Workspace status={status} start={start} onRecheck={(claude) => setStatus({ ...status, claude })} />;
 }
 
@@ -85,7 +83,7 @@ function ClaudeSetup({ status, onRecheck }: { status: Status; onRecheck: (c: Cla
   );
 }
 
-type LeftTab = 'chat' | 'layers' | 'components' | 'comments' | 'versions';
+type LeftTab = 'chat' | 'file' | 'assets' | 'comments' | 'versions';
 type ChatView = 'chat' | 'history' | 'claude';
 
 function Workspace({ status, start, onRecheck }: { status: Status; start?: StartChoice; onRecheck: (claude: ClaudeInstall) => void }) {
@@ -95,7 +93,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const [revealSetup, setRevealSetup] = useState(0);
   const [caps, setCaps] = useState<Capabilities>();
   const [capsError, setCapsError] = useState('');
-  const [left, setLeft] = useState<LeftTab>(status.project || start === 'demo' ? 'components' : 'layers');
+  const [left, setLeft] = useState<LeftTab>('file');
   const [chatView, setChatView] = useState<ChatView>('chat');
   const [side, setSide] = useState<'figma' | 'code'>('figma');
   const [codeTab, setCodeTab] = useState<'layer' | 'tokens' | 'changes'>('changes');
@@ -105,7 +103,6 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [openingProject, setOpeningProject] = useState(false);
   const openingId = useRef(0);
-  const [projectMenu, setProjectMenu] = useState(false);
   const [reviews, setReviews] = useState<VisualReview[]>([]);
   const [viewing, setViewing] = useState<VisualReview>();
   const [toast, setToast] = useState<{ text: string; url?: string; busy?: boolean }>();
@@ -118,8 +115,9 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const [running, setRunning] = useState<{ app?: string | null; storybook?: string | null }>({});
   const [context, setContext] = useState<CanvasContext>();
   const [prefs, setPrefs] = useState<Prefs>(() => ({ model: lsGet('designer.model') ?? undefined, effort: lsGet('designer.effort') ?? undefined, mode: lsGet('designer.mode') ?? undefined }));
+  const [codeOpen, setCodeOpen] = useState<boolean>();
   const hostRef = useRef<CanvasHost>(undefined);
-  if (!hostRef.current) hostRef.current = canvasHost(() => window.dispatchEvent(new CustomEvent('designer:focus-chat')));
+  if (!hostRef.current) hostRef.current = canvasHost((_anchor, text) => window.dispatchEvent(text ? new CustomEvent('designer:ask', { detail: text }) : new CustomEvent('designer:focus-chat')));
   const host = hostRef.current;
   const editor = host.editor;
   useSelectionTick(editor);
@@ -127,6 +125,25 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   if (!syncRef.current) syncRef.current = new SyncController({ store: editor.store, measure: (id) => host.measureStory(id), reloadLive: () => host.reloadLive(), api });
   const sync = syncRef.current;
   const [syncOpen, setSyncOpen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+  const [uiHidden, setUiHidden] = useState(false);
+  // Dev Mode (Shift+D or the toolbar switch) shows the code side of the selection, like Figma's Dev Mode.
+  host.devMode = side === 'code';
+  useEffect(() => { editor.store.emit('options'); }, [side, editor]);
+  useEffect(() => {
+    const onUI = (e: Event) => {
+      const { action, tab } = (e as CustomEvent<{ action: string; tab?: string }>).detail;
+      if (action === 'dev-mode') setSide((v) => (v === 'code' ? 'figma' : 'code'));
+      if (action === 'minimize-ui') setMinimized((v) => !v);
+      if (action === 'hide-ui') setUiHidden((v) => !v);
+      if (action === 'present') host.presenter.open();
+      if (action === 'actions') window.dispatchEvent(new CustomEvent('designer:focus-chat'));
+      if (action === 'code-components') { setMinimized(false); setLeft('assets'); setCodeOpen(true); }
+      if (action === 'panel' && (tab === 'file' || tab === 'assets')) { setMinimized(false); setLeft(tab); }
+    };
+    editor.root.addEventListener('dz:ui', onUI);
+    return () => editor.root.removeEventListener('dz:ui', onUI);
+  }, [editor, host]);
   // For automated checks (the smoke test drives the canvas through this).
   (window as unknown as { __designer?: unknown }).__designer = { host, sync };
   useCommentsTick(editor);
@@ -220,7 +237,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           const info = await api<ProjectInfo>('/api/demo', { setup: false });
           path = info.path;
           setProject(info);
-          setLeft('components');
+          setLeft('assets');
         } catch (e) {
           setToast({ text: (e as Error).message });
         }
@@ -232,7 +249,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           const info = await api<ProjectInfo>('/api/project', { path: last, setup: false });
           path = info.path;
           setProject(info);
-          setLeft('components');
+          setLeft('assets');
         } catch {
           lsDel('designer.lastProject');
         }
@@ -259,6 +276,12 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     setTimeout(() => void loadCaps(), 400);
   }, [workspaceReady, agentReady, prefs, loadCaps]);
 
+  const askRef = useRef<(text: string) => void>(undefined);
+  useEffect(() => {
+    const onAsk = (e: Event) => askRef.current?.((e as CustomEvent<string>).detail);
+    window.addEventListener('designer:ask', onAsk);
+    return () => window.removeEventListener('designer:ask', onAsk);
+  }, []);
   useEffect(() => {
     const showChat = () => { setLeft('chat'); setChatView('chat'); };
     window.addEventListener('designer:focus-chat', showChat);
@@ -309,6 +332,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     const ctx = withSelection ? host.context() : undefined;
     socket.send({ type: 'prompt', text, context: ctx?.text });
   };
+  askRef.current = (text) => ask(text);
 
   const newChat = (resume?: string) => {
     dispatch({ type: 'reset' });
@@ -429,82 +453,102 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     </div>
   );
 
-  return (
-    <div className="app">
-      <div className={`topbar ${status.platform === 'darwin' && window.designerNative ? 'mac' : ''}`}>
-        <Logo />
-        <div className="pop-anchor">
-          <button className="chip" onClick={() => (project ? setProjectMenu(!projectMenu) : setModal('project'))} title={project?.path ?? 'Add a project'}>
-            {project ? (
-              <span className="chip-text">
-                <b>{project.name}</b>
-                <span className="sub">{git?.isRepo ? `${git.branch}${git.behind ? ` · ${git.behind} new from the team` : ''}` : 'Folder'}</span>
-              </span>
-            ) : (
-              <span className="chip-text">
-                <b>No project</b>
-                <span className="sub">Add one, or mention it in chat</span>
-              </span>
-            )}
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 3l2.5 2.5L6.5 3" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
-          </button>
-          {projectMenu && project && (
-            <Menu onClose={() => setProjectMenu(false)}>
-              <div className="menu-note mono">{project.path}</div>
-              <button className="opt" onClick={() => (setModal('project'), setProjectMenu(false))}>
-                <span>Open another project…</span>
-              </button>
-              {git?.isRepo && (
-                <button className="opt" onClick={() => { setProjectMenu(false); setLeft('versions'); }}>
-                  <span>Team sync</span>
-                </button>
-              )}
-              <button className="opt" onClick={() => { setProjectMenu(false); void runPreview().catch((e: Error) => setToast({ text: e.message })); }}>
-                <span>Run full app</span>
-              </button>
-              {setup && (
-                <button className="opt" onClick={() => (setRevealSetup((n) => n + 1), setProjectMenu(false))}>
-                  <span>Show setup steps</span>
-                </button>
-              )}
-              <button className="opt" onClick={() => (exportPreview().catch((e: Error) => setToast({ text: e.message })), setProjectMenu(false))}>
-                <span>Export design preview</span>
-              </button>
-              <button className="opt" onClick={() => { setProjectMenu(false); void host.flush().then(() => api('/api/project/close', {})).catch((e: Error) => setToast({ text: e.message })); }}>
-                <span>Close project</span>
-              </button>
-            </Menu>
-          )}
-        </div>
-        <span className="spacer" />
-        <UpdatePill />
-        <button className="btn" onClick={() => setModal('figma')}>Import from Figma</button>
-        {project ? (
-          <>
-            <button className="btn" onClick={() => gitAction('/api/git/latest', {})} disabled={!git?.remote} title="Pull what the team changed">
-              Get latest {git && git.behind > 0 && <span className="badge dark">{git.behind}</span>}
-            </button>
-            <button className="btn" onClick={() => setModal('save')} disabled={!git?.isRepo} title="Add the current state to version history">
-              Save version {git && git.changed.length > 0 && <span className="badge">{git.changed.length}</span>}
-            </button>
-            <button className="btn primary" onClick={() => setModal('share')} disabled={!git?.remote}>Share for review</button>
-          </>
-        ) : (
-          <button className="btn primary" onClick={() => setModal('project')}>Add project</button>
-        )}
-      </div>
+  const fileItems = [
+    { label: project ? 'Open another project…' : 'Open project…', action: () => setModal('project') },
+    { label: 'Import from Figma…', action: () => setModal('figma') },
+    project ? '-' : null,
+    project && git?.isRepo ? { label: `Get latest${git.behind ? ` (${git.behind} new)` : ''}`, disabled: !git.remote, action: () => void gitAction('/api/git/latest', {}) } : null,
+    project && git?.isRepo ? { label: 'Save version…', action: () => setModal('save') } : null,
+    project && git?.isRepo ? { label: 'Show version history', action: () => setLeft('versions') } : null,
+    project ? { label: 'Share for review…', disabled: !git?.remote, action: () => setModal('share') } : null,
+    project ? '-' : null,
+    project ? { label: 'Run full app', action: () => void runPreview().catch((e: Error) => setToast({ text: e.message })) } : null,
+    project && setup ? { label: 'Show setup steps', action: () => setRevealSetup((n) => n + 1) } : null,
+    { label: 'Export design preview', action: () => void exportPreview().catch((e: Error) => setToast({ text: e.message })) },
+    project ? { label: 'Close project', action: () => void host.flush().then(() => api('/api/project/close', {})).catch((e: Error) => setToast({ text: e.message })) } : null,
+  ].filter(Boolean);
+  const openMainMenu = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    showMenu(mainMenu(editor, { file: fileItems }), r.left, r.bottom + 4, { className: 'dz-menu-dark' });
+  };
+  const openFileMenu = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    showMenu(fileItems, r.left, r.bottom + 4, { className: 'dz-menu-dark' });
+  };
+  const share = () => {
+    if (project && git?.remote) setModal('share');
+    else setToast({ text: project ? 'This project has no GitHub remote yet, so there is nowhere to share it. Save a version to keep it.' : 'Share for review works on a project in a git repo. Open one from the main menu (File → Open project…).' });
+  };
+  const navItem = (tab: LeftTab, label: string, icon: React.ReactNode, key?: string, badge?: number) => (
+    <button className={`nav-btn ${left === tab && !minimized ? 'on' : ''}`} title={key ? `${label} (${key})` : label} aria-label={label} aria-pressed={left === tab} onClick={() => { setMinimized(false); setLeft(tab); }}>
+      <span className="nav-ico">{icon}</span>
+      <span className="nav-label">{label.replace('Version history', 'History')}</span>
+      {badge ? <span className="nav-badge">{badge}</span> : null}
+    </button>
+  );
+  const fileName = project?.name ?? 'Untitled';
 
+  return (
+    <div className={`app ui3 ${minimized ? 'minimized' : ''} ${uiHidden ? 'ui-hidden' : ''} ${status.platform === 'darwin' && window.designerNative ? 'mac' : ''}`}>
       <div className="body">
+        <nav className="navbar" aria-label="Navigation">
+          <button className="nav-logo" title="Main menu" aria-label="Main menu" onClick={(e) => openMainMenu(e.currentTarget)}>
+            <Logo />
+          </button>
+          {navItem('file', 'File', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h6l3 3v8h-9z M9.5 2.5v3h3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥1')}
+          {navItem('assets', 'Assets', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l2.2 2.2L8 6.2 5.8 4zM8 9.8l2.2 2.2L8 14.2 5.8 12zM4 5.8l2.2 2.2L4 10.2 1.8 8zM12 5.8l2.2 2.2-2.2 2.2L9.8 8z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥2')}
+          {navItem('chat', 'Claude', <Spark size={15} />)}
+          {navItem('comments', 'Comments', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 0 0-4.8 8.2L2.5 13.5l2.9-.7A5.5 5.5 0 1 0 8 2.5z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, 'Shift C', openComments)}
+          {project && navItem('versions', 'Version history', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5M8 5v3l2 1.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" /></svg>)}
+          <span className="grow" />
+          <UpdatePill />
+          {project && git?.isRepo && git.behind > 0 && (
+            <button className="nav-btn" title={`${git.behind} new from the team. Get latest`} aria-label="Get latest" onClick={() => void gitAction('/api/git/latest', {})}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span className="nav-badge">{git.behind}</span>
+            </button>
+          )}
+        </nav>
+
         <aside className="side left">
-          <div className="tabs">
-            {(['chat', 'layers', 'components', 'comments', 'versions'] as LeftTab[]).map((t) => (
-              <button key={t} className={left === t ? 'on' : ''} onClick={() => setLeft(t)}>
-                {t === 'chat' ? 'Chat' : t === 'layers' ? 'Layers' : t === 'components' ? 'Components' : t === 'comments' ? 'Comments' : 'Versions'}
-                {t === 'comments' && openComments > 0 && <span className="badge dark">{openComments}</span>}
-              </button>
-            ))}
+          <div className="file-head">
+            <button className="file-name" title={project?.path ?? 'Open a project, import from Figma, and more'} onClick={(e) => openFileMenu(e.currentTarget)}>
+              <span className="file-name-text">{fileName}</span>
+              <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 3l2.5 2.5L6.5 3" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
+            </button>
+            <button className="icon-btn" title="Minimize UI (Shift ⌘ \)" aria-label="Minimize UI" onClick={() => setMinimized(true)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M6 3v10" stroke="currentColor" strokeWidth="1.2" /></svg>
+            </button>
           </div>
+          <div className="file-sub">{project ? (git?.isRepo ? `${git.branch}${git.behind ? ` · ${git.behind} new from the team` : ''}` : 'Folder') : 'Drafts'}</div>
           {capsError && left === 'chat' && <div className="error-box" style={{ margin: 8 }}>{capsError}</div>}
+          <div className={`pane file-pane ${left === 'file' ? '' : 'hidden'}`}>
+            <Adopt el={host.pagesEl} className="pages-slot" />
+            <div className="layers-title">Layers</div>
+            <Adopt el={host.layersEl} className="layers-slot" />
+          </div>
+          <div className={`pane ${left === 'assets' ? '' : 'hidden'}`} data-canvas-keys="off">
+            <div className="assets-scroll">
+              <Adopt el={host.assetsEl} />
+              <details className="code-components" open={codeOpen ?? !!project} onToggle={(e) => setCodeOpen((e.currentTarget as HTMLDetailsElement).open)}>
+                <summary>Components from code</summary>
+                <ComponentsPanel
+                  key={project?.path}
+                  project={project}
+                  opening={openingProject || !workspaceReady}
+                  onPlace={async (component) => {
+                    if (project) await host.placeComponent(project.path, component);
+                  }}
+                  onDesign={placeDesign}
+                  onScan={async () => {
+                    await api<ProjectInfo>('/api/components/scan', { project: project?.path });
+                  }}
+                  onAddProject={() => setModal('project')}
+                  onAgentSetup={() => { setChatView('chat'); setLeft('chat'); }}
+                />
+              </details>
+            </div>
+          </div>
           <div className={`pane ${left === 'chat' ? '' : 'hidden'}`}>
             {!agentReady && left === 'chat' && <ClaudeSetup status={status} onRecheck={onRecheck} />}
             {agentReady && chatView === 'chat' && <Chat chat={chat} caps={caps} prefs={prefs} onChoose={choose} context={context} hasProject={!!project} suggestions={suggestions} header={chatHeader} />}
@@ -521,9 +565,6 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
               </div>
             )}
           </div>
-          <div className={`pane ${left === 'layers' ? '' : 'hidden'}`}>
-            <Adopt el={host.layersEl} />
-          </div>
           <div className={`pane ${left === 'comments' ? '' : 'hidden'}`}>
             <CommentsPanel
               comments={host.comments()}
@@ -535,22 +576,6 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
               onOpenUrl={(url) => (window.designerNative ? window.designerNative.openExternal(url) : window.open(url, '_blank', 'noopener'))}
             />
           </div>
-          <div className={`pane ${left === 'components' ? '' : 'hidden'}`} data-canvas-keys="off">
-            <ComponentsPanel
-              key={project?.path}
-              project={project}
-              opening={openingProject || !workspaceReady}
-              onPlace={async (component) => {
-                if (project) await host.placeComponent(project.path, component);
-              }}
-              onDesign={placeDesign}
-              onScan={async () => {
-                await api<ProjectInfo>('/api/components/scan', { project: project?.path });
-              }}
-              onAddProject={() => setModal('project')}
-              onAgentSetup={() => { setChatView('chat'); setLeft('chat'); }}
-            />
-          </div>
           <div className={`pane ${left === 'versions' ? '' : 'hidden'}`}>
             {left === 'versions' && <VersionsPanel project={project?.path} onToast={setToast} onAsk={(p) => ask(p, false)} flushCanvas={host.flush} team={team} />}
           </div>
@@ -559,32 +584,33 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
         <main className="stage">
           <Adopt el={host.stage} className="stage-host" />
           <SyncBar sync={sync} onOpen={openSync} />
-          <CanvasHint editor={editor} onFigma={() => setModal('figma')} onComponents={() => setLeft('components')} />
           <SetupCard setup={setup} agentReady={agentReady} reveal={revealSetup} onRetry={(fresh) => void runPreview(fresh).catch((e: Error) => setToast({ text: e.message }))} onAgentSetup={() => setLeft('chat')} />
-        </main>
-
-        <aside className="side right">
-          <div className="side-switch">
-            <div className="segmented full" role="tablist" aria-label="Properties">
-              <button role="tab" aria-selected={side === 'figma'} className={side === 'figma' ? 'on' : ''} onClick={() => setSide('figma')}>
-                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1.5v13M11 1.5v13M1.5 5h13M1.5 11h13" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
-                Figma
+          {minimized && (
+            <div className="mini-head">
+              <button className="nav-logo" title="Main menu" aria-label="Main menu" onClick={(e) => openMainMenu(e.currentTarget)}><Logo /></button>
+              <button className="file-name" onClick={() => setMinimized(false)} title="Expand UI">
+                <span className="file-name-text">{fileName}</span>
               </button>
-              <button role="tab" aria-selected={side === 'code'} className={side === 'code' ? 'on' : ''} onClick={() => setSide('code')}>
-                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                Code
-                {changedFiles > 0 && <span className="badge dark">{changedFiles}</span>}
-                {drift > 0 && (
-                  <span className="badge" title={`${drift} token${drift === 1 ? '' : 's'} differ between Figma and code`} aria-label={`${drift} tokens differ`}>
-                    {drift}!
-                  </span>
-                )}
+              <button className="icon-btn" title="Expand UI (Shift ⌘ \)" aria-label="Expand UI" onClick={() => setMinimized(false)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M6 3v10" stroke="currentColor" strokeWidth="1.2" /></svg>
               </button>
             </div>
+          )}
+        </main>
+
+        <aside className={`side right ${side === 'code' ? 'dev' : ''}`}>
+          <div className="right-head">
+            <span className="avatar" title="You">{(status.home.split(/[\\/]/).pop() || 'Y').slice(0, 1).toUpperCase()}</span>
+            <span className="grow" />
+            {side === 'code' && <span className="dev-pill">Dev Mode</span>}
+            <button className="present-btn" title="Present (⌥⌘↵)" aria-label="Present" onClick={() => host.presenter.open()}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5l7 4.5-7 4.5z" fill="currentColor" /></svg>
+            </button>
+            <button className="share-btn" onClick={share}>Share</button>
           </div>
           <div className={`pane ${side === 'figma' ? '' : 'hidden'}`}>
-            <div className="scroll">
-              <Adopt el={host.propsEl} />
+            <Adopt el={host.propsEl} className="props-slot" />
+            <div className="props-extra">
               <RenderedStyles editor={editor} />
               {project && <LayerTokens editor={editor} onOpenTokens={openTokens} />}
             </div>
@@ -600,14 +626,14 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
                 <div className="tabs sub">
                   {hasSelection && (
                     <button className={codeTab === 'layer' ? 'on' : ''} onClick={() => setCodeTab('layer')}>
-                      Layer
+                      Inspect
                     </button>
                   )}
                   <button className={codeTab === 'changes' ? 'on' : ''} onClick={() => setCodeTab('changes')}>
                     Changes {changedFiles > 0 && <span className="badge dark">{changedFiles}</span>}
                   </button>
                   <button className={codeTab === 'tokens' ? 'on' : ''} onClick={() => setCodeTab('tokens')}>
-                    Tokens {drift > 0 && <span className="badge">{drift}</span>}
+                    Variables {drift > 0 && <span className="badge">{drift}</span>}
                   </button>
                   <button onClick={() => setSyncOpen(true)}>Sync</button>
                 </div>
@@ -622,7 +648,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
             ) : hasSelection ? (
               codePanel
             ) : (
-              <div className="empty">Select a layer to see it as code. Add a project to see its tokens and what changed.</div>
+              <div className="empty">Select a layer to inspect it as code. Open a project (main menu → File) to see its variables and what changed.</div>
             )}
           </div>
         </aside>
@@ -637,14 +663,14 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
               onDemo={status.demo ? async () => {
                 await host.flush();
                 await api<ProjectInfo>('/api/demo', { setup: false });
-                setLeft('components');
+                setLeft('assets');
                 setModal(null);
               } : undefined}
               onCancel={() => setModal(null)}
               onOpen={async (path) => {
                 await host.flush();
                 await api<ProjectInfo>('/api/project', { path, setup: false });
-                setLeft('components');
+                setLeft('assets');
                 setModal(null);
               }}
             />
@@ -715,22 +741,6 @@ function Adopt({ el, className }: { el: HTMLElement; className?: string }) {
     ref.current?.append(el);
   }, [el]);
   return <div ref={ref} className={className} />;
-}
-
-function CanvasHint({ editor, onFigma, onComponents }: { editor: CanvasHost['editor']; onFigma: () => void; onComponents: () => void }) {
-  useCanvasTick(editor);
-  if (editor.store.doc.root.length) return null;
-  return (
-    <div className="canvas-hint">
-      <b>A blank canvas</b>
-      <span>Draw with the tools below (F frame, R rectangle, T text), drop an image, or bring something in:</span>
-      <div className="row-actions">
-        <button className="btn small" onClick={onFigma}>Import from Figma</button>
-        <button className="btn small" onClick={onComponents}>Place a component from code</button>
-        <button className="btn small" onClick={() => window.dispatchEvent(new CustomEvent('designer:focus-chat'))}>Ask Claude</button>
-      </div>
-    </div>
-  );
 }
 
 function TextModal({ title, body, placeholder, action, option, onClose, onSubmit }: { title: string; body: string; placeholder: string; action: string; option?: string; onClose: () => void; onSubmit: (t: string, option?: boolean) => void }) {
