@@ -33,6 +33,7 @@ export function cleanComment(raw: unknown): CanvasComment | null {
     replies: Array.isArray(c.replies)
       ? c.replies.filter((r) => r && typeof r.text === 'string').map((r) => ({ author: typeof r.author === 'string' && r.author ? r.author : 'Someone', text: r.text, at: num(r.at, Date.now()) }))
       : [],
+    ...(typeof c.file === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(c.file) && c.file !== 'canvas' ? { file: c.file } : {}),
   };
 }
 

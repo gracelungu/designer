@@ -24,7 +24,7 @@ async function openPage(url: string, init?: () => void) {
   if (init) await ctx.addInitScript(init);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(url);
+  await p.goto(`${url}#canvas`);
   return p;
 }
 

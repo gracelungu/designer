@@ -67,7 +67,7 @@ describe.skipIf(!browserPath || !existsSync(join(web, 'index.html')))('smoke: vi
     browser = await chromium.launch({ executablePath: browserPath });
     page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shotsDir ? 2 : 1 });
     page.on('pageerror', (e) => console.error('page error:', e.message));
-    await page.goto(server.url);
+    await page.goto(`${server.url}#canvas`);
   }, 60000);
 
   afterAll(async () => {

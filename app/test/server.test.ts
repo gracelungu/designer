@@ -134,3 +134,28 @@ describe('Claude Code through the server', () => {
     expect(data.modes.map((m: { value: string }) => m.value)).toContain('plan');
   });
 });
+
+describe('design files from the home screen', () => {
+  it('opens drafts and repo files on the canvas, each with its own comments', async () => {
+    const { data: created } = await call('/api/home/files/create', { path: null, name: 'Moodboard' });
+    expect(created.id).toBe('moodboard');
+    expect((await call('/api/home/open', { path: null, file: 'moodboard' })).data).toMatchObject({ reload: true, file: 'moodboard' });
+    const opened = (await call('/api/canvas')).data;
+    expect(opened.file).toEqual({ id: 'moodboard', name: 'Moodboard' });
+    expect(opened.path).toBe(join(workspace, 'files', 'moodboard.json'));
+    await call('/api/canvas', { data: { version: 1, doc: { nodes: {}, root: [] } }, thumb: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+    // Saving keeps the name the home screen gave the file.
+    expect(JSON.parse(readFileSync(join(workspace, 'files', 'moodboard.json'), 'utf8')).name).toBe('Moodboard');
+    await call('/api/comments', { comments: [{ id: 'm1', num: 1, x: 0, y: 0, nodeId: null, dx: 0, dy: 0, author: 'A', text: 'On the moodboard', at: 1, resolved: false, replies: [] }] });
+
+    await call('/api/home/open', { path: null, file: 'canvas' });
+    expect((await call('/api/comments')).data.comments.map((c: { text: string }) => c.text)).not.toContain('On the moodboard');
+    await call('/api/home/open', { path: null, file: 'moodboard' });
+    expect((await call('/api/comments')).data.comments.map((c: { text: string }) => c.text)).toEqual(['On the moodboard']);
+
+    const home = (await call('/api/home')).data;
+    expect(home.drafts.find((d: { id: string }) => d.id === 'moodboard')).toMatchObject({ name: 'Moodboard', thumb: true });
+    expect((await call('/api/home/files/trash', { path: null, file: 'moodboard' })).status).toBe(409);
+    await call('/api/home/open', { path: null, file: 'canvas' });
+  });
+});

@@ -41,6 +41,8 @@ export interface CanvasHost {
   setComments(list: CanvasComment[]): void;
   /** Every top-level frame drawn for a shareable preview. */
   previewFrames(): PreviewFrame[];
+  /** The design file on the canvas (its id and name), once loaded. */
+  file?: { id: string; name: string };
 }
 
 let host: CanvasHost | undefined;
@@ -94,11 +96,24 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
     });
     void savingComments.catch(() => undefined);
   };
+  // The home screen's card for this file: the page as it looks, redrawn at most every few seconds.
+  let thumbAt = 0;
+  const thumbnail = () => {
+    if (Date.now() - thumbAt < 4000 || !store.doc.root.length) return undefined;
+    thumbAt = Date.now();
+    try {
+      const svg = exportSVG(store, store.doc.root);
+      return svg && svg.length < 600_000 ? svg : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   const saveCanvas = async () => {
     clearTimeout(saveTimer);
     saveTimer = undefined;
     const data = structuredClone({ version: 1, doc: store.doc, assets: store.assets });
-    saving = saving.catch(() => undefined).then(() => api('/api/canvas', { data }));
+    const thumb = thumbnail();
+    saving = saving.catch(() => undefined).then(() => api('/api/canvas', { data, ...(thumb ? { thumb } : {}) }));
     await saving;
   };
   store.on((ch) => {
@@ -183,9 +198,11 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
       loading = true;
       const id = ++loadId;
       try {
-        const r = await api<{ project?: string; data: { doc?: { comments?: unknown[] }; assets?: Record<string, string> } | null; comments?: CanvasComment[]; author?: string }>('/api/canvas').catch(() => ({ data: null, comments: [] as CanvasComment[], author: undefined, project: undefined }));
+        const r = await api<{ project?: string; file?: { id: string; name: string }; data: { doc?: { comments?: unknown[] }; assets?: Record<string, string> } | null; comments?: CanvasComment[]; author?: string }>('/api/canvas').catch(() => ({ data: null, comments: [] as CanvasComment[], author: undefined, project: undefined, file: undefined }));
         if (id !== loadId) return;
         canvasProject = r.project;
+        host!.file = r.file;
+        thumbAt = 0;
         const data = r.data;
         if (data && data.doc) store.load(data.doc, data.assets ?? {});
         else store.load(emptyDoc(), {});

@@ -139,11 +139,11 @@ export function zoomMenu(editor) {
 }
 
 /** The main menu: host items (File) first, then the editor's own menus. */
-export function mainMenu(editor, { file = [], help = [] } = {}) {
+export function mainMenu(editor, { file = [], help = [], backToFiles } = {}) {
   const A = actions(editor);
   const i = (id) => item(A, id);
   return [
-    { label: 'Back to files', disabled: true },
+    { label: 'Back to files', disabled: !backToFiles, action: backToFiles },
     { label: 'Commands…', shortcut: 'Mod K', action: () => (editor.toolbar ? editor.toolbar.openActions() : editor.ui('actions')) },
     '-',
     { label: 'File', items: [...file, file.length ? '-' : null, i('placeImage'), i('exportSel'), i('exportPage')] },
