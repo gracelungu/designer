@@ -16,6 +16,7 @@ export const NAV = [
     { slug: '', label: 'Introduction' },
     { slug: 'install', label: 'Install and first run' },
     { slug: 'concepts', label: 'How Designer works' },
+    { slug: 'home', label: 'Home, projects and files' },
   ] },
   { group: 'Design', pages: [
     { slug: 'canvas', label: 'The canvas' },
