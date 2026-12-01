@@ -107,13 +107,14 @@ async function smokeTest() {
   const report = {
     title: await js('document.title'),
     url: server.url,
-    onboarding: await waitFor('!!document.querySelector("[data-testid=onboarding]")'),
+    // A first launch opens straight onto the canvas (no welcome screen).
+    canvas: await waitFor('!!document.querySelector(".dz-toolbar") && !document.querySelector("[data-testid=onboarding]")'),
     native: await js('!!(window.designerNative && window.designerNative.isElectron && window.designerNative.onUpdate)'),
     update: (await js('window.designerNative.getUpdate()')).state,
     demo: (await fetch(`${server.url}/api/status`, { headers: { 'x-designer-token': server.token } }).then((r) => r.json())).demo,
     body: (await js('document.body.innerText')).slice(0, 120),
   };
-  const ok = report.title === 'Designer' && report.onboarding && report.native && report.demo;
+  const ok = report.title === 'Designer' && report.canvas && report.native && report.demo;
   console.log(`${ok ? 'SMOKE_OK' : 'SMOKE_FAIL'} ${JSON.stringify(report)}`);
   app.exit(ok ? 0 : 1);
 }
