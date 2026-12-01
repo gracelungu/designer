@@ -7,10 +7,10 @@ svg { display: block; }
 
 .app { height: 100vh; display: flex; flex-direction: column; }
 
-/* Figma UI3 layout: no top bar; file name and pages head the left sidebar, share and present head the right one. */
-.app.ui3 { flex-direction: row; }
+/* Page layout: no top bar; file name and pages head the left sidebar, share and present head the right one. */
+.app.shell { flex-direction: row; }
 .grow { flex: 1; }
-.panel { width: 241px; flex: none; background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
+.panel { width: 264px; flex: none; background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
 .panel.left { border-right: 1px solid var(--line); }
 .panel.right { border-left: 1px solid var(--line); }
 .file-head { height: 48px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 8px; }

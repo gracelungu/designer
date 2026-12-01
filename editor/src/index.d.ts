@@ -91,7 +91,7 @@ export declare class Editor {
   showShortcuts?: () => void;
   viewOptions: Record<string, boolean>;
   setViewOption(key: string, value?: boolean): void;
-  /** Toolbar mode, like Figma's switcher. */
+  /** Dock mode: 'design' or 'draw'. */
   mode: 'design' | 'draw';
   setMode(mode: 'design' | 'draw'): void;
   ui(action: string, detail?: Record<string, unknown>): void;
@@ -124,6 +124,6 @@ export declare function zoomMenu(editor: Editor): any[];
 export declare function contextMenu(editor: Editor, opts?: any): any[];
 export declare function actions(editor: Editor): Record<string, { label: string; key: string; run: () => void; enabled: () => boolean }>;
 export declare function setTheme(theme: 'light' | 'dark' | 'system'): void;
-export declare const figma: Record<string, any>;
+export declare const structure: Record<string, any>;
 export declare function exportImage(store: Store, ids: string[], opts?: { scale?: number; format?: 'PNG' | 'JPG' | 'SVG' }): Promise<Blob | null>;
 export declare function copyAsPNG(store: Store, ids?: string[]): Promise<boolean>;

@@ -98,7 +98,7 @@ async function saveAll(cwd: string, title: string, description?: string) {
   return true;
 }
 
-/** Figma's "Add to version history": saves the current state with a name and a description. */
+/** Save a named version: saves the current state with a name and a description. */
 export async function nameVersion(cwd: string, name: string, description = ''): Promise<ActionResult> {
   const title = name.trim();
   if (!title) return { ok: false, message: 'Give the version a name.' };
@@ -127,7 +127,7 @@ export async function versionFiles(cwd: string, id: string) {
 }
 
 /**
- * Figma's "Restore this version": the folder goes back to how it was then, as a new version on top,
+ * Restore a version: the folder goes back to how it was then, as a new version on top,
  * so the history keeps everything in between. Unsaved work is saved first.
  */
 export async function restoreVersion(cwd: string, id: string): Promise<ActionResult> {
@@ -143,7 +143,7 @@ export async function restoreVersion(cwd: string, id: string): Promise<ActionRes
   }
 }
 
-/** Starts a variation from where you are (Figma's "Create branch"). Unsaved changes come along. */
+/** Starts a variation from where you are . Unsaved changes come along. */
 export async function createVariation(cwd: string, name: string): Promise<ActionResult> {
   try {
     const ref = variationRef(name);
@@ -174,7 +174,7 @@ export async function switchVariation(cwd: string, name: string): Promise<Action
   }
 }
 
-/** Brings a variation's changes into the one you are on (Figma's "Merge branch"). */
+/** Brings a variation's changes into the one you are on . */
 export async function mergeVariation(cwd: string, name: string): Promise<ActionResult> {
   try {
     const st = await gitStatus(cwd);

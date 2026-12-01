@@ -96,7 +96,7 @@ describe.skipIf(!browserPath || !existsSync(join(web, 'index.html')))('smoke: vi
     await page.getByText(/Visual review ready: 1 of 1 view changed/).waitFor({ timeout: 30000 });
     expect(readFileSync(join(repo.dir, 'src', 'Button.css'), 'utf8')).toBe('blue\n');
 
-    await page.getByRole('switch', { name: 'Dev Mode' }).click();
+    await page.getByRole('switch', { name: 'Code', exact: true }).click();
     await page.locator('.side.right .tabs.sub button', { hasText: 'Changes' }).click();
     const card = page.getByTestId('review-card').first();
     await card.waitFor();

@@ -19,7 +19,7 @@ export interface ToolHost {
 const NODE_SCHEMA = {
   type: 'object',
   description:
-    'A layer. x/y of top-level layers are canvas pixels; x/y of children are relative to their parent (like Figma). In a frame with layout, auto layout places the children and their x/y are ignored.',
+    'A layer. x/y of top-level layers are canvas pixels; x/y of children are relative to their parent . In a frame with layout, auto layout places the children and their x/y are ignored.',
   properties: {
     type: { type: 'string', enum: ['frame', 'group', 'rect', 'ellipse', 'line', 'text', 'image', 'component'] },
     name: { type: 'string' },

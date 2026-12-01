@@ -51,7 +51,7 @@ export function App() {
   useEffect(() => {
     void api<Status>('/api/status').then(setStatus);
   }, []);
-  // Designer opens straight into the canvas, like a new Figma file. Opening a project, importing from
+  // Designer opens straight into the canvas. Opening a project, importing from
   // Figma and the real-component flow live in the main menu and the file menu instead of a welcome screen.
   useEffect(() => {
     if (status && !status.onboarded) void api('/api/onboarding', { startedWith: 'blank' }).catch(() => undefined);
@@ -98,7 +98,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const [capsError, setCapsError] = useState('');
   const [left, setLeft] = useState<LeftTab>('file');
   const [chatView, setChatView] = useState<ChatView>('chat');
-  const [side, setSide] = useState<'figma' | 'code'>('figma');
+  const [side, setSide] = useState<'design' | 'code'>('design');
   const [codeTab, setCodeTab] = useState<'layer' | 'tokens' | 'changes'>('changes');
   const tokens = useTokenReport();
   const drift = tokens.report?.summary.drift ?? 0;
@@ -138,13 +138,13 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   useSyncExternalStore((fn) => sync.on(fn), sync.snapshotVersion);
   const [minimized, setMinimized] = useState(false);
   const [uiHidden, setUiHidden] = useState(false);
-  // Dev Mode (Shift+D or the toolbar switch) shows the code side of the selection, like Figma's Dev Mode.
+  // The Code view (Shift+D or the Code switch in the dock) shows the code side of the selection.
   host.devMode = side === 'code';
   useEffect(() => { editor.store.emit('options'); }, [side, editor]);
   useEffect(() => {
     const onUI = (e: Event) => {
       const { action, tab } = (e as CustomEvent<{ action: string; tab?: string }>).detail;
-      if (action === 'dev-mode') setSide((v) => (v === 'code' ? 'figma' : 'code'));
+      if (action === 'dev-mode') setSide((v) => (v === 'code' ? 'design' : 'code'));
       if (action === 'minimize-ui') setMinimized((v) => !v);
       if (action === 'hide-ui') setUiHidden((v) => !v);
       if (action === 'present') host.presenter.open();
@@ -512,14 +512,14 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   };
 
   return (
-    <div className={`app ui3 ${minimized ? 'minimized' : ''} ${uiHidden ? 'ui-hidden' : ''} ${status.platform === 'darwin' && window.designerNative ? 'mac' : ''}`}>
+    <div className={`app shell ${minimized ? 'minimized' : ''} ${uiHidden ? 'ui-hidden' : ''} ${status.platform === 'darwin' && window.designerNative ? 'mac' : ''}`}>
       <div className="body">
         <nav className="navbar" aria-label="Navigation">
           <button className="nav-logo" title="Main menu" aria-label="Main menu" onClick={(e) => openMainMenu(e.currentTarget)}>
             <Logo />
           </button>
-          {navItem('file', 'File', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h6l3 3v8h-9z M9.5 2.5v3h3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥1')}
-          {navItem('assets', 'Assets', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l2.2 2.2L8 6.2 5.8 4zM8 9.8l2.2 2.2L8 14.2 5.8 12zM4 5.8l2.2 2.2L4 10.2 1.8 8zM12 5.8l2.2 2.2-2.2 2.2L9.8 8z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥2')}
+          {navItem('file', 'Layers', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥1')}
+          {navItem('assets', 'Library', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h3v11h-3zM6.5 2.5h3v11h-3zM10.3 3.2l2.8-.8 2.4 10.6-2.8.8z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, '⌥2')}
           {navItem('chat', 'Claude', <Spark size={15} />)}
           {navItem('comments', 'Comments', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 0 0-4.8 8.2L2.5 13.5l2.9-.7A5.5 5.5 0 1 0 8 2.5z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /></svg>, 'Shift C', openComments)}
           {project && git?.isRepo && navItem('branches', 'Branches', <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="4.5" cy="12.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="11.5" cy="5.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M4.5 5.1v5.8M11.5 7.1c0 2.4-3 2.2-6.2 4" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>, undefined, sync.pending().length || undefined)}
@@ -645,13 +645,13 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           <div className="right-head">
             <span className="avatar" title="You">{(status.home.split(/[\\/]/).pop() || 'Y').slice(0, 1).toUpperCase()}</span>
             <span className="grow" />
-            {side === 'code' && <span className="dev-pill">Dev Mode</span>}
+            {side === 'code' && <span className="dev-pill">Code view</span>}
             <button className="present-btn" title="Present (⌥⌘↵)" aria-label="Present" onClick={() => host.presenter.open()}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5l7 4.5-7 4.5z" fill="currentColor" /></svg>
             </button>
             <button className="share-btn" onClick={share}>Share</button>
           </div>
-          <div className={`pane ${side === 'figma' ? '' : 'hidden'}`}>
+          <div className={`pane ${side === 'design' ? '' : 'hidden'}`}>
             <Adopt el={host.propsEl} className="props-slot" />
             <div className="props-extra">
               <ComponentProperties editor={editor} pending={sync.pending().length} onVariant={(id) => void host.addVariant(id)} onSend={() => { setLeft('branches'); openSync(); }} />
@@ -753,7 +753,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
         <SendForReview reviews={reviews} unsaved={git?.changed.length ?? 0} onClose={() => setModal(null)} onDone={() => void refreshProject()} onPreview={() => exportPreview({ quiet: true })} />
       )}
       {viewing && <ReviewViewer review={viewing} onClose={() => setViewing(undefined)} onAsk={(p) => (setLeft('chat'), setChatView('chat'), window.dispatchEvent(new CustomEvent('designer:prefill', { detail: p })))} />}
-      {modal === 'figma' && <FigmaImport sessionRunning={s.running} onClose={() => (setModal(null), setLeft('chat'), setChatView('chat'))} />}
+      {modal === 'figma' && <FigmaImport sessionRunning={s.running} onClose={() => setModal(null)} onImported={(text) => setToast({ text })} />}
       {toast && (
         <div className={`toast ${toast.busy ? 'busy' : ''}`} role="status">
           {toast.busy && <span className="toast-spin" />}

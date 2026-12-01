@@ -3,7 +3,7 @@
 import * as G from '../core/geometry.js';
 import { pathFor, rectPath, cornerRadii, arrowHeadPath } from '../core/paths.js';
 import { textCSS, escapeHTML, hexA, textColor, fontStack } from './text.js';
-import { guideBands } from '../core/figma.js';
+import { guideBands } from '../core/structure.js';
 
 const urlCache = new Map();
 export function assetURL(store, id) {

@@ -12,9 +12,13 @@ function buildConfig(env = process.env) {
     appId: 'dev.designer.app',
     productName: 'Designer',
     directories: { output: 'release', buildResources: 'build' },
-    files: ['electron/**', 'dist/**', 'skills/**', 'package.json'],
+    files: ['electron/**', 'dist/**', 'skills/**', 'package.json', 'THIRD_PARTY_NOTICES.md'],
     // The demo project ships next to the app and is copied out on first use.
-    extraResources: [{ from: 'demo', to: 'demo', filter: ['**/*', '!node_modules/**', '!dist/**', '!storybook-static/**'] }],
+    extraResources: [
+      { from: 'demo', to: 'demo', filter: ['**/*', '!node_modules/**', '!dist/**', '!storybook-static/**'] },
+      // The Designer Bridge Figma plugin, so people can import it from the app's folder.
+      { from: '../figma-plugin', to: 'figma-plugin' },
+    ],
     asar: true,
     // Tells the updater whether macOS will let it swap in a new version by itself.
     extraMetadata: { designerSigned: signed },

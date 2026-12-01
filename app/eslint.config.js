@@ -13,7 +13,7 @@ export default tseslint.config(
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
   {
-    files: ['test/fixtures/**/*.mjs', 'test/smoke/**/*.mjs'],
+    files: ['test/fixtures/**/*.mjs', 'test/smoke/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

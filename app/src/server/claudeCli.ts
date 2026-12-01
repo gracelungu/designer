@@ -4,6 +4,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import { bypassAllowed } from './claude.js';
 
 export type CliMessage = Record<string, unknown> & { type: string; subtype?: string };
 
@@ -44,7 +45,10 @@ export function buildArgs(o: Pick<CliOptions, 'model' | 'effort' | 'permissionMo
   if (o.model) args.push('--model', o.model);
   if (o.effort) args.push('--effort', o.effort);
   if (o.permissionMode && o.permissionMode !== 'default') args.push('--permission-mode', o.permissionMode);
-  if (o.permissionMode === 'bypassPermissions') args.push('--allow-dangerously-skip-permissions');
+  if (o.permissionMode === 'bypassPermissions') {
+    if (!bypassAllowed()) throw new Error('Bypass permissions is turned off. Set DESIGNER_ALLOW_BYPASS=1 to allow it.');
+    args.push('--allow-dangerously-skip-permissions');
+  }
   if (o.resume) args.push('--resume', o.resume);
   if (o.appendSystemPrompt) args.push('--append-system-prompt', o.appendSystemPrompt);
   if (o.allowedTools?.length) args.push('--allowedTools', o.allowedTools.join(','));

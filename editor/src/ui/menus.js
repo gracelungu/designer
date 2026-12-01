@@ -1,8 +1,8 @@
-// Figma's menus: the main menu (Edit, View, Object, Text, Arrange…), the zoom/view menu and the
+// Menus: the main menu (Edit, View, Object, Text, Arrange…), the zoom/view menu and the
 // context menu all come from one list of actions so labels and shortcuts stay the same everywhere.
 
 import * as C from '../core/commands.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 import { toast } from './dom.js';
 import { copyAsPNG, exportSelection, exportImage, saveBlob } from '../render/export.js';
 import { exportSVG } from '../render/scene.js';
@@ -111,7 +111,7 @@ export function actions(editor) {
     comments: a('Comments', 'Shift C', () => { editor.comments.showAlways = !editor.comments.showAlways; editor.comments.render(); }, undefined, () => editor.comments.showAlways),
     minimize: a('Minimize UI', 'Shift Mod \\', () => editor.ui('minimize-ui')),
     hideUI: a('Show/hide UI', 'Mod \\', () => editor.ui('hide-ui')),
-    devMode: a('Dev Mode', 'Shift D', () => editor.ui('dev-mode')),
+    devMode: a('Code view', 'Shift D', () => editor.ui('dev-mode')),
     present: a('Present', 'Alt Mod Enter', () => editor.ui('present')),
     exportSel: a('Export…', 'Shift Mod E', () => exportSelection(store).then((d) => d.length && toast(`Exported ${d.length} file${d.length > 1 ? 's' : ''}`)), has),
     exportPage: a('Export frames to PNG', '', async () => {
@@ -138,13 +138,13 @@ export function zoomMenu(editor) {
   ];
 }
 
-/** The main menu: host items (File) first, then Figma's own menus. */
+/** The main menu: host items (File) first, then the editor's own menus. */
 export function mainMenu(editor, { file = [], help = [], backToFiles } = {}) {
   const A = actions(editor);
   const i = (id) => item(A, id);
   return [
     { label: 'Back to files', disabled: !backToFiles, action: backToFiles },
-    { label: 'Actions…', shortcut: 'Mod K', action: () => (editor.toolbar ? editor.toolbar.openActions() : editor.ui('actions')) },
+    { label: 'Commands…', shortcut: 'Mod K', action: () => (editor.toolbar ? editor.toolbar.openActions() : editor.ui('actions')) },
     '-',
     { label: 'File', items: [...file, file.length ? '-' : null, i('placeImage'), i('exportSel'), i('exportPage')] },
     { label: 'Edit', items: [i('undo'), i('redo'), '-', i('copy'), i('cut'), i('paste'), i('pasteReplace'), i('duplicate'), i('delete'), '-', i('copyPNG'), i('copySVG'), i('copyCSS'), i('copyProps'), i('pasteProps'), '-', i('selectAll'), i('selectMatching'), i('selectInverse'), i('selectNone')] },
@@ -168,7 +168,7 @@ export function setTheme(t) {
 }
 try { const t = localStorage.getItem('dz.theme'); if (t && t !== 'system') document.documentElement.dataset.theme = t; } catch { /* private mode */ }
 
-/** Right-click menu on a layer (or the canvas), with Figma's order and submenus. */
+/** Right-click menu on a layer (or the canvas), with submenus. */
 export function contextMenu(editor, { paste, pasteHere, selectLayer = [] } = {}) {
   const A = actions(editor);
   const i = (id) => item(A, id);

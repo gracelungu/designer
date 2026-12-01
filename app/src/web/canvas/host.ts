@@ -1,6 +1,6 @@
 // Creates the canvas editor once, with its toolbar, layers and properties panels, so React can
 // place those panels in the app's own sidebars without remounting them.
-import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, figma, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
+import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, structure, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
 import { componentKey, type CanvasComment, type CanvasOp, type ComponentEntry, type ComponentSource, type PreviewFrame } from '../../shared/protocol';
 import { api } from '../api';
 import { buildNodes, canvasState, freeSpot, placeAt, selectionContext, storyIds, applySimple } from './convert';
@@ -13,7 +13,7 @@ export interface CanvasHost {
   assetsEl: HTMLDivElement;
   propsEl: HTMLDivElement;
   presenter: Presenter;
-  /** Dev Mode switch in the toolbar reads this. */
+  /** The Code switch in the dock reads this. */
   devMode: boolean;
   /** Loads the canvas saved for the open project (or Designer's own folder). */
   load(): Promise<void>;
@@ -231,7 +231,7 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
           const hasPos = op.nodes.some((n) => n.x !== undefined || n.y !== undefined);
           const ids = store.transact(() => {
             const made = buildNodes(store, op.nodes, srcs);
-            if (op.nextToSelection || !hasPos) {
+            if (op.nextToSelection || !hasPos || op.atFreeSpot) {
               const spot = freeSpot(store, !!op.nextToSelection);
               placeAt(store, made, spot.x, spot.y);
             }
@@ -298,9 +298,9 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
     async placeComponents(project, components) {
       if (loading || canvasProject !== project) throw new Error('Wait for the project canvas to open.');
       const PAGE = 'Components';
-      const existing = (figma.pages(store) as { id: string; name: string }[]).find((p) => p.name === PAGE);
-      const page = existing ? existing.id : figma.addPage(store, PAGE) as string;
-      if (existing) figma.switchPage(store, page);
+      const existing = (structure.pages(store) as { id: string; name: string }[]).find((p) => p.name === PAGE);
+      const page = existing ? existing.id : structure.addPage(store, PAGE) as string;
+      if (existing) structure.switchPage(store, page);
       const onPage = new Set(store.doc.root.map((id: string) => store.get(id)?.code?.source).filter((s): s is ComponentSource => !!s).map((source) => componentKey(source)));
       const groups = new Map<string, ComponentEntry[]>();
       for (const c of components) {

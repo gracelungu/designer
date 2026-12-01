@@ -100,7 +100,7 @@ export class CodeLayer {
     this.store.emit('code');
   }
 
-  /** A resize by hand turns hugging off, like Figma switching a layer from Hug to Fixed. */
+  /** A resize by hand turns hugging off (Hug becomes Fixed). */
   noteResize(n) {
     const m = n.code.measured;
     if (n.code.hug && m && (Math.abs(n.w - m.w) > 0.5 || Math.abs(n.h - m.h) > 0.5)) n.code.hug = false;

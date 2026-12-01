@@ -5,5 +5,6 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 Figma is a trademark of Figma, Inc. Claude and Claude Code are trademarks of
 Anthropic, PBC. Storybook and GitHub are trademarks of their respective owners.
-These names are used only to describe compatibility. Designer is an independent
+These names are used only to describe compatibility. Designer's interface, icons and names are its
+own; see docs/independent-design.md. Designer is an independent
 project and is not affiliated with, endorsed by, or sponsored by these companies.

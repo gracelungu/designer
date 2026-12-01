@@ -1,10 +1,10 @@
-// Figma sections added to the properties panel: selection actions, component and instance
+// Extra sections of the properties panel: selection actions, component and instance
 // properties, layout guides, selection colours, gradients, export settings and the Prototype tab.
 // Installed onto PropertiesPanel.prototype by properties.js.
 
 import { h, showMenu, toast } from './dom.js';
 import { ICONS } from './icons.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 import { solid } from '../core/model.js';
 import { exportImage, saveBlob } from '../render/export.js';
 import { gradientDef } from '../render/scene.js';
@@ -12,13 +12,13 @@ import { zoomMenu } from './menus.js';
 
 const same = (vals) => vals.every((v) => JSON.stringify(v) === JSON.stringify(vals[0]));
 
-export const figmaSections = {
+export const extraSections = {
   /** Tabs row: Design / Prototype (+ Inspect when the host wants it) and the zoom menu on the right. */
   tabsRow() {
     const tabs = (this.opts.tabs || ['design', 'prototype', 'inspect']).map((t) => h('button', {
       class: 'dz-tab' + (this.tab === t ? ' on' : ''),
       onclick: () => this.setTab(t),
-    }, { design: 'Design', prototype: 'Prototype', inspect: 'Inspect' }[t]));
+    }, { design: 'Style', prototype: 'Interactions', inspect: 'Code' }[t]));
     const zoom = h('button', { class: 'dz-zoom-btn', title: 'Zoom and view options', 'aria-label': 'Zoom and view options' },
       h('span', { class: 'dz-zoom-val' }, `${Math.round(this.store.view.zoom * 100)}%`), h('span', { html: ICONS.chevron }));
     zoom.addEventListener('click', () => {
@@ -139,7 +139,7 @@ export const figmaSections = {
     return this.section('Layout guide', [h('button', { class: 'dz-icon-btn', title: 'Add layout guide', 'aria-label': 'Add layout guide', html: ICONS.plus, onclick: add })], ...rows);
   },
 
-  /** Every distinct solid colour inside the selection, editable in one place (Figma's Selection colors). */
+  /** Every distinct solid colour inside the selection, editable in one place . */
   selectionColorsSection(nodes) {
     const store = this.store;
     const colors = new Map();
@@ -189,7 +189,7 @@ export const figmaSections = {
     return h('div', { class: 'dz-grad' }, h('div', { class: 'dz-grad-head' }, preview, h('span', {}, p.type === 'linear' ? 'Linear' : 'Radial')), ...stops, angle);
   },
 
-  /** Paint type menu: Solid, Linear, Radial, Image (Figma's colour picker tabs). */
+  /** Paint type menu: Solid, Linear, Radial, Image . */
   paintTypeButton(key, i, p) {
     const store = this.store;
     const all = () => this.nodes();

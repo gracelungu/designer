@@ -4,7 +4,7 @@
 import * as G from './geometry.js';
 import { createNode, isContainer, uid, TYPE_LABEL } from './model.js';
 import { layoutTree } from './layout.js';
-import { ensurePages, syncInstances } from './figma.js';
+import { ensurePages, syncInstances } from './structure.js';
 
 const HISTORY_LIMIT = 200;
 

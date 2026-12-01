@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidatePaths, modeOptions, parsePermissionModes } from '../src/server/claude';
+import { candidatePaths, modeOptions, parsePermissionModes, shellEnvAllowed } from '../src/server/claude';
 import { isLoopbackHost } from '../src/server/index';
 import { findLocalUrl, parseGitStatus, parseStoriesFile, storyNameFromExport } from '../src/server/project';
 import { projectDirName, summarize } from '../src/server/transcripts';
@@ -10,7 +10,9 @@ describe('Claude Code discovery', () => {
   it('reads permission modes from claude --help', () => {
     const help = '  --permission-mode <mode>   Permission mode\n      (choices: "acceptEdits", "auto",\n      "bypassPermissions", "manual",\n      "dontAsk", "plan")\n  --effort <level>';
     expect(parsePermissionModes(help)).toEqual(['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan']);
-    expect(modeOptions(parsePermissionModes(help)).map((m) => m.value)).toEqual(['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions']);
+    expect(modeOptions(parsePermissionModes(help), true).map((m) => m.value)).toEqual(['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions']);
+    // Bypass is hidden unless the person or their admin opts in.
+    expect(modeOptions(parsePermissionModes(help), false).map((m) => m.value)).not.toContain('bypassPermissions');
     expect(modeOptions(['brandNew'])[0]).toMatchObject({ value: 'brandNew', label: 'brandNew' });
   });
   it('looks in PATH and the usual install folders', () => {
@@ -89,5 +91,13 @@ describe('chat store', () => {
     s = chatReducer(s, { type: 'delta', id: 'a', text: 'Hi' });
     s = chatReducer(s, { type: 'delta', id: 'a', text: ' there' });
     expect(s.items[0]).toMatchObject({ text: 'Hi there' });
+  });
+});
+
+describe('login shell environment', () => {
+  it('keeps what Claude Code, git and package managers need, and nothing else', () => {
+    for (const k of ['PATH', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'AWS_PROFILE', 'HTTPS_PROXY', 'NVM_DIR', 'SSH_AUTH_SOCK']) expect(shellEnvAllowed(k), k).toBe(true);
+    expect(shellEnvAllowed('AWS_SECRET_ACCESS_KEY', { CLAUDE_CODE_USE_BEDROCK: '1' })).toBe(true);
+    for (const k of ['AWS_SECRET_ACCESS_KEY', 'DATABASE_URL', 'STRIPE_SECRET_KEY', 'OPENAI_API_KEY', 'GITHUB_TOKEN']) expect(shellEnvAllowed(k), k).toBe(false);
   });
 });

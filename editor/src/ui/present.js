@@ -2,7 +2,7 @@
 // Prototype tab (click, hover, back, open link) with instant, dissolve, slide and push transitions.
 
 import { renderNodes } from '../render/scene.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 import { h } from './dom.js';
 
 export class Presenter {
@@ -85,7 +85,7 @@ export class Presenter {
         else g.addEventListener('click', (e) => { e.stopPropagation(); run(); });
       }
     }
-    // clicking anywhere else flashes the hotspots, like Figma
+    // clicking anywhere else flashes the hotspots
     screen.addEventListener('click', () => { screen.classList.remove('dz-p-hint'); void screen.offsetWidth; screen.classList.add('dz-p-hint'); });
     const list = F.topFrames(store);
     this.bar.replaceChildren(

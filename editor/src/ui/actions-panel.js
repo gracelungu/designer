@@ -1,10 +1,10 @@
-// The Actions panel (Cmd/Ctrl+K and the toolbar's Actions button), like Figma's: a search box,
-// All / Assets / Claude tabs, and a list of every action with its shortcut.
+// The command menu (Cmd/Ctrl+K and the dock's Commands button): type to find any command, a
+// component from the library, or send the text to Claude.
 
 import { h, keyLabel } from './dom.js';
 import { actions } from './menus.js';
 import { ICONS } from './icons.js';
-import * as F from '../core/figma.js';
+import * as F from '../core/structure.js';
 
 let open = null;
 
@@ -23,13 +23,13 @@ export function showActions(editor, anchor, { onAskAI } = {}) {
   let active = 0;
   let rows = [];
 
-  const input = h('input', { class: 'dz-act-search', type: 'search', placeholder: 'Search', 'aria-label': 'Search actions', spellcheck: 'false' });
+  const input = h('input', { class: 'dz-act-search', type: 'search', placeholder: 'Type a command or a question for Claude', 'aria-label': 'Search commands', spellcheck: 'false' });
   const tabs = h('div', { class: 'dz-act-tabs', role: 'tablist' });
   const list = h('div', { class: 'dz-act-list', role: 'listbox' });
-  const panel = h('div', { class: 'dz-actions', role: 'dialog', 'aria-label': 'Actions', 'data-ui': '' },
+  const panel = h('div', { class: 'dz-actions', role: 'dialog', 'aria-label': 'Commands', 'data-ui': '' },
     h('div', { class: 'dz-act-head' }, h('span', { class: 'dz-act-icon', html: ICONS.search || '' }), input), tabs, list);
 
-  const TABS = [['all', 'All'], ['assets', 'Assets'], ['claude', 'Claude']];
+  const TABS = [['all', 'Commands'], ['assets', 'Library'], ['claude', 'Claude']];
   for (const [id, label] of TABS) {
     const b = h('button', { class: 'dz-act-tab', role: 'tab', 'data-tab': id }, label);
     b.addEventListener('click', () => { tab = id; active = 0; render(); input.focus(); });

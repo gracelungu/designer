@@ -284,8 +284,9 @@ export class CodeSync {
       job.status = 'failed';
       job.error = (e as Error).message;
     } finally {
-      if (snapshot) await rm(snapshot, { recursive: true, force: true }).catch(() => undefined);
+      // Tell the UI first: the job's status is already final, and removing the snapshot can take a while.
       this.o.send(job);
+      if (snapshot) await rm(snapshot, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 

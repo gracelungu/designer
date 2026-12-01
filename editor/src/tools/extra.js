@@ -1,4 +1,4 @@
-// Tools from Figma's toolbar that are not plain shapes:
+// Tools that are not plain shapes:
 // Text on path (click a shape to run text along its outline), Code (B) and Spec (D).
 
 import { hitTest, frameAt } from '../core/hittest.js';
@@ -36,7 +36,7 @@ export class TextPathTool {
       n = store.create('text', { x: shape.x, y: shape.y, w: Math.max(1, shape.w), h: Math.max(1, shape.h), rotation: shape.rotation || 0, name: 'Text on path' }, shape.parent);
       n.textPath = outlineOf(shape);
     } else {
-      // No shape under the pointer: start from a gentle arc, like Figma's empty-canvas default.
+      // No shape under the pointer: start from a gentle arc.
       const parent = frameAt(store, p);
       const lp = store.worldToParent(parent, p);
       n = store.create('text', { x: Math.round(lp.x - 100), y: Math.round(lp.y - 30), w: 200, h: 60, name: 'Text on path' }, parent);

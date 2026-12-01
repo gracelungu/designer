@@ -9,7 +9,7 @@ export const SHIFT = IS_MAC ? '⇧' : 'Shift+';
 export function keyLabel(k) {
   if (!k) return '';
   const parts = k.split(' ');
-  // Figma's Ctrl+Cmd shortcuts are Ctrl+Alt on Windows and Linux
+  // Ctrl+Cmd shortcuts are Ctrl+Alt on Windows and Linux
   const ctrlMod = !IS_MAC && parts.includes('Ctrl') && parts.includes('Mod');
   return parts.map((p) => ({ Shift: SHIFT, Mod: ctrlMod ? ALT : MOD, '⌘': MOD, Alt: ALT, Ctrl: IS_MAC ? '⌃' : 'Ctrl+' })[p] ?? p).join('');
 }
