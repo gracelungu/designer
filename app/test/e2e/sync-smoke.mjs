@@ -117,7 +117,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
 
   await check('app loads with the project and Claude Code', async () => {
-    await page.goto(url);
+    await page.goto(`${url}#canvas`);
     await page.waitForSelector('.navbar', { timeout: 15000 });
     await until(() => page.locator('.file-name-text').textContent().then((t) => t === mine.split('/').pop()), 'project chip');
     await until(() => page.evaluate(() => !!window.__designer), 'canvas');

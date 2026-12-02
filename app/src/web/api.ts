@@ -96,3 +96,8 @@ export async function chooseFolder(start?: string): Promise<{ path: string | nul
   if (window.designerNative) return { path: await window.designerNative.pickFolder(), available: true };
   return api<{ path: string | null; available: boolean }>('/api/fs/pick-folder', { start });
 }
+
+/** The card image for a design file (rendered by the canvas when it was last saved on this computer). */
+export function fileThumb(project: string | null, file: string, bust: number) {
+  return `/api/home/thumb?file=${encodeURIComponent(file)}${project ? `&path=${encodeURIComponent(project)}` : ''}&token=${encodeURIComponent(token())}&v=${Math.round(bust)}`;
+}

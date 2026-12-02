@@ -1,0 +1,22 @@
+<!-- title: For organizations | description: What to know before rolling Designer out to a team: where data goes, how to point it at your company's Claude setup, and the controls you keep. -->
+<h2>No new data processor</h2>
+<p>Designer runs entirely on each person's computer, inside your network and accounts. There's no Designer service to approve, no account to provision and nothing collected by the project. The services involved are the ones you already use: Claude (through Claude Code), your design tool, and your git host. See <a href="{{docs}}privacy/">Privacy</a> for the full list.</p>
+
+<h2>Point Claude Code at your company's setup</h2>
+<ul>
+  <li>Use your company's Anthropic API key, or a cloud provider such as Amazon Bedrock, Google Cloud or Microsoft Foundry, configured in Claude Code as usual. Designer passes the relevant environment variables through.</li>
+  <li>Use Claude Code's <strong>managed settings</strong> to control models, tools, MCP servers and permission modes. Designer reads its menus from Claude Code, so it shows only what your settings allow.</li>
+  <li>"Bypass permissions" stays hidden in Designer unless <code>DESIGNER_ALLOW_BYPASS=1</code> is set on that computer.</li>
+</ul>
+
+<h2>Access follows your repositories</h2>
+<p>Designer adds no permission system of its own. Whoever can clone a repository can read its <code>.designer</code> folder, including comments. Use separate repositories where you need separate access, and your git host's branch protection and review rules for what reaches main.</p>
+
+<h2>Checklist</h2>
+<ul>
+  <li>Claude Code installed and signed in with your company's key or provider; managed settings in place.</li>
+  <li>The GitHub CLI or Azure DevOps sign-in set up, for one-click pull requests.</li>
+  <li>Branch protection on main, so design changes go through review like any other change.</li>
+  <li>A decision on whether <code>.designer/</code> lives in the product repository (one pull request for design and code) or a separate design repository.</li>
+  <li>For distributing your own build: sign and notarise it, and keep the licence notices.</li>
+</ul>

@@ -1,0 +1,55 @@
+<!-- title: Independence and legal | description: How Designer stays an independent project: its own names and look, trademarks used only for compatibility, open licences, and the terms of the services it works with. -->
+<div class="note"><p><strong>Not legal advice.</strong></p><p>This page explains how the project approaches these questions. If your organization has specific requirements, check them with your own legal team.</p></div>
+
+<h2>An independent project</h2>
+<p>Designer is an open-source design tool. People who use other design tools should feel at home, so it follows the interaction model the whole category shares: frames, components and variants, auto layout, boolean groups, prototyping, pages and layers, single-key tool shortcuts. It does not copy any one product. These rules, from the repository's <a href="https://github.com/gracelungu/designer/blob/main/docs/independent-design.md">independent design guide</a>, apply to every change:</p>
+<div class="do-dont">
+  <div><h4>We do</h4><ul>
+    <li>Use common design-tool concepts and workflows.</li>
+    <li>Draw our own icons, and pick our own colours, spacing, sizes and type scale.</li>
+    <li>Name features in our own words: Code view, Command menu, Library, the dock, the Style and Interactions tabs.</li>
+    <li>Build from public, general knowledge and from our own users' needs.</li>
+    <li>Mention other products only to describe compatibility, such as "Import from Figma".</li>
+  </ul></div>
+  <div><h4>We don't</h4><ul>
+    <li>Use other products' feature or product names for our features.</li>
+    <li>Copy another product's screens, or build by placing our UI side by side with theirs.</li>
+    <li>Reuse another product's icons, illustrations, logos, sounds or copy.</li>
+    <li>Inspect, decompile or reuse another product's code.</li>
+    <li>Describe Designer as a clone of, or the same as, another product.</li>
+    <li>Work around another service's rate limits, usage limits or access controls.</li>
+  </ul></div>
+</div>
+
+<h2>Trademarks</h2>
+<p>Figma is a trademark of Figma, Inc. Claude and Claude Code are trademarks of Anthropic, PBC. Storybook, GitHub, GitLab and Azure DevOps are trademarks of their respective owners. These names are used only to describe what Designer works with. Designer is not affiliated with, endorsed by, or sponsored by any of these companies, and includes none of their brand assets.</p>
+<p>The Designer name, logo and interface are the project's own. See <a href="https://github.com/gracelungu/designer/blob/main/NOTICE">NOTICE</a>.</p>
+
+<h2>Licences</h2>
+<ul>
+  <li><strong>Designer</strong> is licensed under the <a href="https://github.com/gracelungu/designer/blob/main/LICENSE">Apache License 2.0</a>. It is permissive, so teams can adopt and build on it freely; it includes an explicit patent grant; and it grants no rights to trademarks.</li>
+  <li><strong>Dependencies</strong> use permissive licences. Every package's licence is checked in CI, and shipped packages are listed with their notices inside the app.</li>
+</ul>
+
+<h2>Working with Claude</h2>
+<ul>
+  <li>Designer starts the Claude Code you installed, unmodified, with your own sign-in. Your use of Claude is under Anthropic's terms for your account or API key, and your organization's Claude Code settings apply.</li>
+  <li>Designer doesn't ship Claude Code, an API key, or a way to sign in to Claude on anyone's behalf.</li>
+  <li>A build of Designer distributed to other people should have them use their own API keys or cloud provider, rather than consumer sign-in, unless Anthropic has approved otherwise.</li>
+</ul>
+
+<h2>Working with Figma</h2>
+<ul>
+  <li>Importing uses Figma's public REST API, plugin API and MCP server, with your own Figma account, under Figma's terms.</li>
+  <li>Designer reads only what you open or pick. It doesn't fetch in the background, and when Figma asks it to slow down, it stops and tells you. It never retries around a limit.</li>
+  <li>Designer helps you bring your own designs into your own repository. It isn't meant to copy other people's files or Figma's product, and shouldn't be used that way.</li>
+</ul>
+
+<h2>Working with your git host</h2>
+<p>Branches, pushes and pull requests go through your own git and GitHub CLI sign-ins, or Microsoft's Azure DevOps MCP server signed in with your Microsoft account, under each host's terms. Designer holds no tokens for them.</p>
+
+<h2>Your content</h2>
+<p>Your designs, code and comments stay yours, in your repository. Designer adds nothing to them except the files in <code>.designer/</code> that you can read, edit or delete.</p>
+
+<h2>Raising a concern</h2>
+<p>If you think something in Designer uses a name, asset or behaviour it shouldn't, please <a href="https://github.com/gracelungu/designer/issues">open an issue</a>. For anything sensitive, use the private <a href="https://github.com/gracelungu/designer/security">security report</a> instead.</p>

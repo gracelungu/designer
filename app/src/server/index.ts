@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -35,6 +37,7 @@ import type { Capabilities, CanvasComment, CanvasOp, CanvasState, ClaudeInstall,
 import { Camera, ReviewManager, reviewsDir, summarize, type Shooter } from './visual.js';
 import { sendForReview } from './share.js';
 import { trackWorkspace, workspaceTracking } from './workspaceTracking.js';
+import { createDesignFile, designFilePath, homeData, MAIN_FILE, remoteRepos, renameDesignFile, saveThumb, thumbFile, trashDesignFile } from './home.js';
 import { designSyncNeeded, fetchTeamBranches, setTeamSync, syncDesignBranch, teamSyncStatus } from './teamSync.js';
 import { createVariation, deleteVariation, history, mergeVariation, nameVersion, restoreVersion, switchVariation, syncWithTeam, versionFiles } from './versions.js';
 
@@ -79,10 +82,14 @@ export async function startServer(opts: ServerOptions = {}) {
   const token = opts.token ?? randomBytes(24).toString('hex');
   let claude: ClaudeInstall = await detectClaude();
   let projectPath: string | undefined;
+  /** The design file open on the canvas (see home.ts), and the one to open with the next project. */
+  let fileId = MAIN_FILE;
+  let nextFile: string | undefined;
   let session: ClaudeSession | undefined;
   let capsCache: Capabilities | undefined;
   let canvasState: CanvasState | undefined;
   const workspace = opts.workspace ?? join(homedir(), 'Designer');
+  const execFileP = promisify(execFile);
   const catalog = new ComponentCatalog(workspace);
   const componentPreviews = new ComponentPreviews();
   let activeCatalog: ProjectInfo | undefined;
@@ -130,7 +137,7 @@ export async function startServer(opts: ServerOptions = {}) {
       return { storybook: (await findRunningStorybook(info.stories.map((s) => s.file), info.scripts.storybook)) ?? null, app: app.url ?? null };
     },
     stories: async (p) => (await projectInfo(p)).stories,
-    canvas: async (p) => JSON.parse(await readFile(join(p, '.designer', 'canvas.json'), 'utf8')) as unknown,
+    canvas: async (p) => JSON.parse(await readFile(p === projectPath ? await canvasFile() : join(p, '.designer', 'canvas.json'), 'utf8')) as unknown,
     broadcast: (m) => broadcast(m),
     settleMs: opts.settleMs,
   });
@@ -193,8 +200,15 @@ export async function startServer(opts: ServerOptions = {}) {
     if (p instanceof AzureReviews) await session.addServer('azure-devops', p.mcpServerConfig()).catch(() => undefined);
   }
 
+  /** Comments live per repo; each one says which design file it is on (none means the main file). */
+  const onOpenFile = (c: CanvasComment) => (c.file ?? MAIN_FILE) === fileId;
+  async function fileComments() {
+    return (await readComments(designerDir())).filter(onOpenFile);
+  }
   async function saveComments(list: unknown[]) {
-    const comments = await writeComments(designerDir(), list);
+    const others = (await readComments(designerDir())).filter((c) => !onOpenFile(c));
+    const mine = list.map((c) => (c && typeof c === 'object' ? { ...(c as object), file: fileId === MAIN_FILE ? undefined : fileId } : c));
+    const comments = (await writeComments(designerDir(), [...others, ...mine])).filter(onOpenFile);
     broadcast({ type: 'comments', comments });
     return comments;
   }
@@ -230,6 +244,7 @@ export async function startServer(opts: ServerOptions = {}) {
     if (!(await stat(p).then((s) => s.isDirectory(), () => false))) throw new HttpError(400, `${p} is not a folder`);
     const isNew = p !== projectPath;
     if (isNew) {
+      fileId = nextFile ?? MAIN_FILE;
       projectGeneration++;
       activeCatalog = undefined;
       setup.cancel();
@@ -330,12 +345,12 @@ export async function startServer(opts: ServerOptions = {}) {
     addNodes: (nodes, nextToSelection) => askCanvas({ kind: 'add-nodes', nodes: nodes as never, nextToSelection, select: true }),
     updateNodes: (updates) => askCanvas({ kind: 'update-nodes', updates: updates as never }),
     comments: async (includeResolved) => {
-      const list = await readComments(designerDir());
+      const list = await fileComments();
       const layers = canvasState?.layers ?? [];
       return describeComments(list, (id) => (id ? (layers.find((l) => l.id === id)?.name ?? (id ? 'a layer' : undefined)) : undefined), includeResolved);
     },
     replyToComment: async (id, text, resolve) => {
-      const list = await readComments(designerDir());
+      const list = await fileComments();
       const c = list.find((x) => x.id === id || `#${x.num}` === id || String(x.num) === id);
       if (!c) throw new Error(`No comment ${id}. Use get_comments for the ids.`);
       if (text.trim()) c.replies.push({ author: 'Claude', text: text.trim(), at: Date.now() });
@@ -385,8 +400,12 @@ export async function startServer(opts: ServerOptions = {}) {
   }
 
   async function canvasFile() {
-    const dir = projectPath ? join(projectPath, '.designer') : workspace;
-    return join(dir, 'canvas.json');
+    return designFilePath(designerDir(), fileId);
+  }
+  /** Says which file is open, so the title bar can show it (its saved name, or the repo's for the main file). */
+  async function openFileInfo(data: { name?: string } | null) {
+    const name = data?.name?.trim() || (fileId === MAIN_FILE ? (projectPath ? projectPath.split(/[\\/]/).pop()! : 'Untitled') : fileId);
+    return { id: fileId, name };
   }
 
   let gitOperationRunning = false;
@@ -426,6 +445,63 @@ export async function startServer(opts: ServerOptions = {}) {
     'POST /api/fs/pick-folder': async (body) => (opts.pickFolder ?? pickFolder)({ start: typeof body.start === 'string' && body.start ? body.start : undefined }),
     'POST /api/project': async (body) => openProject(String(body.path ?? ''), false, typeof body.setup === 'boolean' ? body.setup : undefined, body.rescan === true),
     'GET /api/projects/recent': async () => recentProjects(),
+    'GET /api/home': async () => homeData({ workspace, recent: (await readSettings(workspace)).recentProjects ?? [], current: projectPath }),
+    /** Opens a design file: `path` is the repo, or null for a draft in Designer's own folder. */
+    'POST /api/home/open': async (body) => {
+      const path = typeof body.path === 'string' && body.path ? body.path : null;
+      const file = String(body.file || MAIN_FILE);
+      designFilePath(workspace, file);
+      const target = path ? await realpath(resolve(path)).catch(() => resolve(path)) : null;
+      if ((target ?? null) === (projectPath ?? null)) {
+        fileId = file;
+        return { reload: true, file };
+      }
+      nextFile = file;
+      try {
+        if (target) await openProject(target);
+        else await routes['POST /api/project/close']({}, new URL('http://local/'));
+      } finally {
+        nextFile = undefined;
+      }
+      return { reload: false, file };
+    },
+    'POST /api/home/files/create': async (body) => {
+      const path = typeof body.path === 'string' && body.path ? body.path : null;
+      return { id: await createDesignFile(path ? join(path, '.designer') : workspace, String(body.name ?? '')) };
+    },
+    'POST /api/home/files/rename': async (body) => {
+      const path = typeof body.path === 'string' && body.path ? body.path : null;
+      await renameDesignFile(path ? join(path, '.designer') : workspace, String(body.file ?? ''), String(body.name ?? ''));
+      return { ok: true };
+    },
+    'POST /api/home/files/trash': async (body) => {
+      const path = typeof body.path === 'string' && body.path ? body.path : null;
+      const file = String(body.file ?? '');
+      if ((path ?? null) === (projectPath ?? null) && file === fileId) throw new HttpError(409, 'Open another file before moving this one to the trash.');
+      await trashDesignFile(workspace, path ? join(path, '.designer') : workspace, file);
+      return { ok: true };
+    },
+    'GET /api/home/remote': async (_b, url) => {
+      const owner = String(url.searchParams.get('owner') ?? '');
+      if (!/^[\w.-]{1,100}$/.test(owner)) throw new HttpError(400, 'Unknown organization.');
+      try {
+        return { repos: await remoteRepos(owner, async (args) => (await execFileP(opts.gh ?? 'gh', args, { timeout: 20000 })).stdout) };
+      } catch {
+        return { repos: [], problem: 'Sign in to the GitHub CLI (gh auth login) to see this organization’s other repositories.' };
+      }
+    },
+    /** Clones a repo next to the others and opens it. */
+    'POST /api/home/clone': async (body) => {
+      const url = String(body.url ?? '');
+      if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(url)) throw new HttpError(400, 'Only GitHub repositories can be cloned from here.');
+      const recent = (await readSettings(workspace)).recentProjects ?? [];
+      const parent = typeof body.into === 'string' && body.into ? body.into : recent[0] ? dirname(recent[0].path) : join(homedir(), 'dev');
+      const target = join(parent, url.split('/').pop()!);
+      if (existsSync(target)) throw new HttpError(409, `${target} already exists.`);
+      await mkdir(parent, { recursive: true });
+      await execFileP('git', ['clone', '--', url, target], { timeout: 10 * 60000 });
+      return openProject(target);
+    },
     'GET /api/branches': async () => listBranches(requireProject(), { gh: opts.gh }),
     'POST /api/project/close': async () => {
       projectGeneration++;
@@ -437,6 +513,7 @@ export async function startServer(opts: ServerOptions = {}) {
       app.stop();
       storybook.stop();
       projectPath = undefined;
+      fileId = nextFile ?? MAIN_FILE;
       headWatcher.stop();
       broadcast({ type: 'project', project: null });
       return { ok: true };
@@ -641,13 +718,13 @@ export async function startServer(opts: ServerOptions = {}) {
     },
     'GET /api/canvas': async () => {
       const f = await canvasFile();
-      const data = await readFile(f, 'utf8').then((t) => JSON.parse(t) as { doc?: { comments?: unknown[] } } | null, () => null);
-      let comments = await readComments(designerDir());
+      const data = await readFile(f, 'utf8').then((t) => JSON.parse(t) as { name?: string; doc?: { comments?: unknown[] } } | null, () => null);
+      let comments = await fileComments();
       // Canvases saved before comments had their own files kept them inside canvas.json: move them out.
       const old = data?.doc?.comments;
-      if (!comments.length && Array.isArray(old) && old.length) comments = await writeComments(designerDir(), old);
+      if (!comments.length && Array.isArray(old) && old.length) comments = await saveComments(old);
       if (data?.doc) data.doc.comments = comments;
-      return { path: f, project: projectPath, data, comments, author: await commentAuthor(projectPath) };
+      return { path: f, project: projectPath, file: await openFileInfo(data), data, comments, author: await commentAuthor(projectPath) };
     },
     'POST /api/canvas': async (body) => {
       const f = await canvasFile();
@@ -655,14 +732,20 @@ export async function startServer(opts: ServerOptions = {}) {
       // Comments are saved one file per thread (see /api/comments), so they merge cleanly in git.
       const data = body.data as { doc?: Record<string, unknown> } | null;
       const doc = data?.doc ? { ...data.doc, comments: [] } : undefined;
-      await writeFile(f, JSON.stringify(data ? { ...data, ...(doc ? { doc } : {}) } : null, null, 1));
+      // The file's name and creation time are set from the home screen; the canvas doesn't send them.
+      const meta = await readFile(f, 'utf8').then((t) => {
+        const old = JSON.parse(t) as { name?: string; createdAt?: number } | null;
+        return { ...(old?.name ? { name: old.name } : {}), ...(old?.createdAt ? { createdAt: old.createdAt } : {}) };
+      }, () => ({}));
+      await writeFile(f, JSON.stringify(data ? { ...data, ...meta, ...(doc ? { doc } : {}) } : null, null, 1));
+      if (typeof body.thumb === 'string') await saveThumb(workspace, projectPath ?? workspace, fileId, body.thumb).catch(() => undefined);
       return { ok: true, path: f };
     },
-    'GET /api/comments': async () => ({ comments: await readComments(designerDir()), author: await commentAuthor(projectPath) }),
+    'GET /api/comments': async () => ({ comments: await fileComments(), author: await commentAuthor(projectPath) }),
     'POST /api/comments': async (body) => ({ comments: await saveComments(Array.isArray(body.comments) ? body.comments : []) }),
     'POST /api/preview': async (body) => {
       const frames = (Array.isArray(body.frames) ? body.frames : []) as PreviewFrame[];
-      const comments: CanvasComment[] = await readComments(designerDir());
+      const comments: CanvasComment[] = await fileComments();
       const st = projectPath ? await gitStatus(projectPath) : undefined;
       const link = previewLink(st?.remote, st?.branch);
       const title = String(body.title || (projectPath ? `${projectPath.split(/[\\/]/).pop()} design preview` : 'Design preview'));
@@ -741,6 +824,14 @@ export async function startServer(opts: ServerOptions = {}) {
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
       }
+    }
+    if (req.method === 'GET' && url.pathname === '/api/home/thumb') {
+      if (url.searchParams.get('token') !== token) return json(res, 403, { error: 'Missing or wrong token' });
+      const root = String(url.searchParams.get('path') || workspace);
+      const file = thumbFile(workspace, root, String(url.searchParams.get('file') ?? MAIN_FILE));
+      if (!(await stat(file).then((s) => s.isFile(), () => false))) return json(res, 404, { error: 'Not found' });
+      res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" });
+      return createReadStream(file).pipe(res);
     }
     if (req.headers['x-designer-token'] !== token) return json(res, 403, { error: 'Missing or wrong token' });
     const route = routes[`${req.method} ${url.pathname}`];

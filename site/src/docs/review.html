@@ -1,0 +1,17 @@
+<!-- title: Comments and pull requests | description: Pin comments to frames, keep them in the repository, hand them to Claude, export a design preview for developers, and read pull request threads without leaving the canvas. -->
+<figure><div class="shot"><img src="{{root}}assets/shots/comments.webp" alt="The Comments panel with On the canvas and Pull requests views" width="1920" height="1200" loading="lazy"></div><figcaption>The Comments panel.</figcaption></figure>
+
+<h2>Comments on the canvas</h2>
+<p>Press <kbd>C</kbd> and click a frame to pin a comment. It follows the frame when it moves. Reply, resolve, and show or hide resolved threads from the <strong>Comments</strong> tab.</p>
+<p>Each thread is its own file in <code>.designer/comments/</code>, signed with your git name. Comments travel with Save version, merge cleanly when two people comment at once, and appear for everyone after Get latest.</p>
+<p><strong>Fix with Claude</strong> hands a comment to Claude, which can read comments and reply or resolve them when it's done.</p>
+
+<h2>A design preview for developers</h2>
+<p><strong>Export design preview</strong> in the project menu writes <code>.designer/preview/</code>: one SVG per top-level frame, a <code>README.md</code> that GitHub and Azure DevOps render with the frames, comments and linked components, and a self-contained <code>index.html</code> with comment pins and CSS. Share for review can include it, so the pull request links straight to the preview.</p>
+
+<h2>Pull request threads</h2>
+<p>The <strong>Pull requests</strong> view in Comments lists open pull requests for the project's remote, so you can read and reply to their threads without leaving Designer.</p>
+<ul>
+  <li><strong>GitHub</strong> uses the GitHub CLI with your own <code>gh auth login</code>.</li>
+  <li><strong>Azure DevOps</strong> uses Microsoft's Azure DevOps MCP server, run on your computer. It signs in with your Microsoft account the first time; Designer holds no token. You can also resolve threads there.</li>
+</ul>

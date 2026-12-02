@@ -1,0 +1,18 @@
+<!-- title: Visual review | description: Designer photographs the components a change touches before and after, compares them pixel by pixel, and puts the pictures in your pull request. -->
+<h2>Before and after for every change</h2>
+<p>When Claude is about to edit a file, Designer photographs the components on the canvas, and the stories that show that file, in a headless browser it finds on your computer (Chrome, Edge, Brave or Chromium, or the one in <code>DESIGNER_BROWSER</code>). When Claude's turn ends it photographs them again and compares the two pixel by pixel. Token edits get the same treatment.</p>
+
+<h2>Comparing</h2>
+<p>Code view's <strong>Changes</strong> tab lists every visual change. Open one to compare with:</p>
+<ul>
+  <li><strong>Side by side</strong>, before and after next to each other.</li>
+  <li><strong>Slider</strong>, one over the other with a handle to drag.</li>
+  <li><strong>Highlight</strong>, which marks the pixels that changed.</li>
+</ul>
+<p>If nothing visible changed, Designer says so, for example <em>No visible change in 8 views</em>, which is just as useful when the goal was a refactor.</p>
+
+<h2>Checking a proposal before applying it</h2>
+<p>For a proposed code change, choose whether it belongs to one example, the component's default, or a shared token, then review the values and the diff. <strong>Run preview and checks</strong> runs the project's own preparation commands, tests and previews in a temporary copy, so the result is evidence you can attach to the review. It doesn't replace your CI.</p>
+
+<h2>Where the pictures go</h2>
+<p>Pictures are kept in <code>.designer/reviews/</code>, excluded from git on your computer. <strong>Share for review</strong> uploads them to a separate <code>designer-screenshots</code> branch so they never enter the change itself, and the pull request description shows them before and after.</p>

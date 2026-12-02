@@ -1,0 +1,31 @@
+<!-- title: How Designer works | description: The few ideas behind Designer: projects are repositories, components render live from source, the canvas writes code through typed edits or Claude, and everything is saved in the repository. -->
+<h2>A project is a repository</h2>
+<p>Every project is a git repository, and each can hold many design files. Organizations come from your git remotes, so Home lists your work the way your code is already arranged. Files outside any repository are drafts, kept in <code>~/Designer</code>. See <a href="{{docs}}home/">Home, projects and files</a>.</p>
+
+<h2>The relay</h2>
+<p>The first time you open a repository, your local Claude Code reads it (read-only) and works out how each component mounts: its export, props, preview fixtures, styles and aliases, plus a custom renderer when one is needed. Designer saves the answer in the repository as <code>.designer/components.json</code>. The next open, and every teammate who pulls, uses it without a new scan. <strong>Rescan</strong> refreshes it after big changes.</p>
+
+<h2>Live frames</h2>
+<p>A component on the canvas is a live render of the real source, in an isolated frame served from your machine. A small probe in each frame reports its props, size and rendered styles, so a code layer reads in the Style tab just like a design layer. If your project has Storybook stories, Designer can use them for previews, but it never shows Storybook's own interface.</p>
+
+<h2>Two ways to change code</h2>
+<ul>
+  <li><strong>Fast path.</strong> Small, well-defined changes (a prop value, a token, padding) are written to the source with a deterministic code change.</li>
+  <li><strong>Claude.</strong> Anything structural goes to Claude Code. You see each edit, allow or deny it, and compare Before and After on the canvas before you keep it.</li>
+</ul>
+<p>Either way, your project's dev server reloads and the canvas follows.</p>
+
+<h2>Where things are saved</h2>
+<div class="table-wrap"><table>
+  <tr><th>What</th><th>Where</th><th>In git?</th></tr>
+  <tr><td>Design files</td><td><code>.designer/canvas.json</code> and <code>.designer/files/</code></td><td>Yes</td></tr>
+  <tr><td>Component relay</td><td><code>.designer/components.json</code></td><td>Yes</td></tr>
+  <tr><td>Comments</td><td><code>.designer/comments/&lt;id&gt;.json</code></td><td>Yes</td></tr>
+  <tr><td>Imported design variables, token links</td><td><code>.designer/figma-variables.json</code>, <code>.designer/token-links.json</code></td><td>Yes</td></tr>
+  <tr><td>How to run the project</td><td><code>.designer/run.json</code></td><td>Yes</td></tr>
+  <tr><td>Before and after pictures</td><td><code>.designer/reviews/</code></td><td>No (excluded locally)</td></tr>
+  <tr><td>Settings, chats, drafts, card images</td><td><code>~/Designer</code></td><td>No</td></tr>
+</table></div>
+
+<h2>Designer's own MCP server</h2>
+<p>Designer gives Claude Code a set of tools through a local MCP server, guarded by the same per-run token as the app: open and run a project, read the canvas, add and update layers, show a component, read design tokens, and read or reply to comments. That's how "put the pricing page on the canvas" works from the chat.</p>

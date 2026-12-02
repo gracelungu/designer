@@ -1,0 +1,32 @@
+<!-- title: Versions and branches | description: Git, in designer words: Get latest, Save version, Share for review and Undo, plus the History and Branches panels for named versions, variations, team sync and pull requests. -->
+<h2>Four actions</h2>
+<div class="table-wrap"><table>
+  <tr><th>You choose</th><th>What happens underneath</th></tr>
+  <tr><td><strong>Get latest</strong></td><td>Fetches and fast-forwards your branch when it's safe, then reloads the canvas and live components.</td></tr>
+  <tr><td><strong>Save version</strong></td><td>Commits your design and code changes with the title you give, as a named version.</td></tr>
+  <tr><td><strong>Share for review</strong></td><td>Saves your work on a branch of its own, pushes it, uploads before and after pictures, and opens a pull request.</td></tr>
+  <tr><td><strong>Undo</strong></td><td>Restores an earlier version as a new version, so nothing is ever lost.</td></tr>
+</table></div>
+
+<h2>History</h2>
+<p>The <strong>History</strong> tab in the left rail shows the current version and its unsaved changes, every saved version with <strong>Restore</strong>, and named versions (git tags under <code>version/</code>). Switching or restoring saves unsaved work first.</p>
+<figure><div class="shot"><img src="{{root}}assets/shots/history.webp" alt="The History panel with Team sync, Shared workspace, Variation and Version history" width="1920" height="1200" loading="lazy"></div><figcaption>The History panel.</figcaption></figure>
+<ul>
+  <li><strong>Variations</strong> are branches with plain names under <code>design/</code>. Open one, merge it in, or remove it.</li>
+  <li><strong>Team sync</strong> publishes design changes on the current variation. <strong>Sync design now</strong> runs it once; <strong>Automatically sync this branch</strong> checks about every 30 seconds while Designer is open. A branch that has moved on both sides pauses so both copies can be reviewed. The default branch always goes through review instead.</li>
+  <li><strong>Shared workspace</strong> creates a small <code>.designer/workspace.json</code> with a stable ID, so links and comments survive renames.</li>
+</ul>
+
+<h2>Branches</h2>
+<p>The <strong>Branches</strong> tab shows the current branch and its unsaved files, and every branch here and on your remote with how far ahead or behind main it is, and its pull request. Switch, merge, or make a <strong>New branch</strong>.</p>
+<figure><div class="shot"><img src="{{root}}assets/shots/branches.webp" alt="The Branches panel: the current branch, Send to repository in two steps, and the branch list" width="1920" height="1200" loading="lazy"></div><figcaption>The Branches panel.</figcaption></figure>
+
+<h3>Send to repository</h3>
+<ol>
+  <li><strong>Turn canvas changes into code.</strong> Edit a component's props or a linked layer on the canvas; Claude turns the edits into a code change for you to review.</li>
+  <li><strong>Open a pull request.</strong> Designer commits the change on a branch, pushes it and opens the pull request.</li>
+</ol>
+<p>Pull requests open with the GitHub CLI when it's signed in. Otherwise Designer opens your host's new pull request page (GitHub, GitLab or Azure DevOps) with everything filled in.</p>
+
+<h2>When two people change the same thing</h2>
+<p>Designer never overwrites silently. A diverged branch pauses and shows the incoming differences. For code linked to the canvas, it asks whether to use the code or keep your design. Comments are stored one file per thread, so two people commenting at once merge cleanly.</p>
