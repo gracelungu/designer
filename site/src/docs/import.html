@@ -10,6 +10,14 @@
 </ol>
 <p>The box at the top takes any Figma link: team, project, file, branch, page or frame. A frame link opens its page with that frame picked.</p>
 
+<h2>Copy in Figma, paste in Designer</h2>
+<p>With Designer Bridge running in Figma, select layers in Figma, copy them (<kbd>⌘C</kbd> or <kbd>Ctrl+C</kbd>) and paste on the canvas (<kbd>⌘V</kbd> or <kbd>Ctrl+V</kbd>). They come in as editable layers in the middle of your view, the same way an import does.</p>
+<ul>
+  <li>Designer doesn't decode Figma's clipboard data. It only sees that the paste came from Figma, then asks Designer Bridge for the layers selected in Figma, which are the ones you just copied.</li>
+  <li>Without the plugin, if Figma's desktop MCP server is on, the selection comes in as pictures. Otherwise Designer tells you how to start the plugin.</li>
+  <li><strong>Copy as PNG</strong> pastes a picture. <strong>Copy as SVG</strong>, from Figma or anywhere else, pastes editable layers: rectangles, circles, ellipses and text become shapes, a clipped group becomes a frame, and paths, icons and gradients come in as pictures of just that part.</li>
+</ul>
+
 <h2>Only what you ask for</h2>
 <p>Designer reads only what you open or pick in this window, through Figma's public REST API, plugin API or MCP server. Nothing is fetched in the background. Previews are loaded only when you click <strong>Show previews</strong>.</p>
 <div class="note"><p><strong>Figma's limits and terms apply.</strong></p><p>Figma's APIs have rate limits that depend on your plan and seat. Designer stays within them: it caches answers for up to a week, and when Figma asks it to wait, it stops and shows you how long. It never retries around a limit. Using Figma through Designer is under your own Figma account and Figma's terms.</p></div>

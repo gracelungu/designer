@@ -249,6 +249,9 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI, onEditAsDe
   listen(document, 'paste', (e) => {
     if (editor.root.closest('[inert]') || isTyping(e.target) || isTyping(document.activeElement)) return;
     e.preventDefault();
+    // A host can take pastes it understands (another app's clipboard format, SVG markup...).
+    // Handlers read the clipboard now, while the event lasts, and return true to take it.
+    if (e.clipboardData) for (const handle of editor.pasteHandlers) if (handle(e.clipboardData)) return;
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (files.length) { editor.insertImages(files); return; }
     const text = e.clipboardData?.getData('text/plain') || '';
