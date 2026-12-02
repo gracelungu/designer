@@ -1,7 +1,7 @@
 // Creates the canvas editor once, with its toolbar, layers and properties panels, so React can
 // place those panels in the app's own sidebars without remounting them.
 import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, structure, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
-import { componentKey, type CanvasComment, type CanvasOp, type ComponentEntry, type ComponentSource, type PreviewFrame } from '../../shared/protocol';
+import { componentKey, type SimpleNode, type CanvasComment, type CanvasOp, type ComponentEntry, type ComponentSource, type PreviewFrame } from '../../shared/protocol';
 import { api } from '../api';
 import { buildNodes, canvasState, freeSpot, placeAt, selectionContext, storyIds, applySimple } from './convert';
 
@@ -23,7 +23,15 @@ export interface CanvasHost {
   apply(op: CanvasOp): Promise<unknown>;
   placeComponent(project: string, component: ComponentEntry, nextToSelection?: boolean): Promise<string>;
   /** Lays the repo's components out on a "Components" page, grouped like the source, each one live. */
-  placeComponents(project: string, components: ComponentEntry[]): Promise<{ page: string; placed: number }>;
+  placeComponents(project: string, components: ComponentEntry[], opts?: { storybook?: boolean }): Promise<{ page: string; placed: number; ids: string[]; viaStorybook: number }>;
+  /** Set by the app: what the Alt Mod E shortcut and the "Edit as design" menu item do. */
+  onEditAsDesign?: (id: string) => void;
+  /** Turns what a live component rendered into editable layers next to it, linked to its code. Returns the new frame. */
+  editAsDesign(id: string): Promise<{ id: string; layers: number; truncated: boolean }>;
+  /** Waits until each live layer rendered or failed (or the time is up), for the import check. */
+  checkRenders(ids: string[], timeoutMs?: number): Promise<{ ok: string[]; failed: { id: string; name: string; error: string }[] }>;
+  /** A live layer that failed in Storybook renders through the relay instead. */
+  useRelay(id: string): boolean;
   /** A copy of a live component next to it, keeping its props, to try another state. */
   addVariant(id: string): string | undefined;
   reconnectComponents(): void;
@@ -70,7 +78,7 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
   new PropertiesPanel(editor, propsEl, { layers, tabs: ['design', 'prototype'] });
   new Toolbar(editor, toolbarEl, { onAskAI, devMode: () => !!host?.devMode });
   const presenter = new Presenter(editor);
-  bindShortcuts(editor, { layers, onAskAI });
+  bindShortcuts(editor, { layers, onAskAI, onEditAsDesign: (id) => host?.onEditAsDesign?.(id) });
 
   // Save the canvas next to the project (in .designer/canvas.json), so it travels with the repo.
   // Comments are saved on their own, one file per thread, as soon as they change.
@@ -295,7 +303,7 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
       focusOn([id]);
       return id;
     },
-    async placeComponents(project, components) {
+    async placeComponents(project, components, opts = {}) {
       if (loading || canvasProject !== project) throw new Error('Wait for the project canvas to open.');
       const PAGE = 'Components';
       const existing = (structure.pages(store) as { id: string; name: string }[]).find((p) => p.name === PAGE);
@@ -309,6 +317,20 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
         if (!groups.has(g)) groups.set(g, []);
         groups.get(g)!.push(c);
       }
+      // Components with a story render through the repo's Storybook when it runs; the rest (and any story that
+      // can't load) through the relay.
+      const storySrcs: Record<string, string> = {};
+      if (opts.storybook) {
+        const wanted = [...groups.values()].flat().map((c) => c.storyIds?.[0]).filter((id): id is string => !!id);
+        for (const sid of wanted) {
+          try {
+            storySrcs[sid] = (await storySrc([sid]))[sid];
+          } catch {
+            // This one renders through the relay.
+          }
+        }
+      }
+      let viaStorybook = 0;
       const COLS = 4, CELL_W = 360, CELL_H = 200;
       const box = store.selectionBox(store.doc.root);
       let y = box ? box.y + box.h + 160 : 0;
@@ -322,7 +344,11 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
           list.forEach((component, i) => {
             const node = store.create('code', { x: (i % COLS) * CELL_W, y: y + Math.floor(i / COLS) * CELL_H, name: component.name });
             const source = { file: component.file, exportName: component.exportName };
-            node.code = { kind: 'component', src: null, title: component.name, hug: true, args: {}, source, file: source.file };
+            const sid = component.storyIds?.[0];
+            if (sid && storySrcs[sid]) {
+              viaStorybook++;
+              node.code = { kind: 'component', src: storySrcs[sid], storyId: sid, title: component.name, hug: true, args: {}, file: source.file, relaySource: source };
+            } else node.code = { kind: 'component', src: null, title: component.name, hug: true, args: {}, source, file: source.file };
             ids.push(node.id);
           });
           y += Math.ceil(list.length / COLS) * CELL_H + 80;
@@ -353,14 +379,64 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
         });
         editor.zoomToFit();
       }, 2500);
-      return { page, placed: ids.length };
+      return { page, placed: ids.length, ids, viaStorybook };
+    },
+    async editAsDesign(id) {
+      const n = store.get(id);
+      if (!n || n.type !== 'code' || !n.code) throw new Error('Select a live component first.');
+      const shot = await editor.code.snapshot(id);
+      const code = n.code;
+      const source = code.source ?? code.relaySource;
+      const link = { file: source?.file ?? code.file, exportName: source?.exportName, storyId: code.storyId };
+      const title = (code.title || n.name).split(' / ')[0];
+      let count = 0;
+      const tally = (list: SimpleNode[]) => list.forEach((c) => { count++; if (c.children) tally(c.children); });
+      tally(shot.nodes);
+      const frame: SimpleNode = { type: 'frame', name: `${title} (design)`, x: n.x, y: n.y + n.h + 60, w: Math.max(1, shot.w), h: Math.max(1, shot.h), fill: 'transparent', codeLink: link, children: shot.nodes };
+      const [newId] = store.transact(() => buildNodes(store, [frame], {}, n.parent));
+      focusOn([newId]);
+      return { id: newId, layers: count, truncated: !!shot.truncated };
+    },
+    async checkRenders(ids, timeoutMs = 45000) {
+      const deadline = Date.now() + timeoutMs;
+      const status = () => {
+        const ok: string[] = [], failed: { id: string; name: string; error: string }[] = [], waiting: string[] = [];
+        for (const id of ids) {
+          const n = store.get(id);
+          if (!n) continue;
+          const info = editor.code.info.get(id);
+          if (info?.error) failed.push({ id, name: n.name, error: String(info.error) });
+          else if (info?.argTypes || (n.code?.src && info?.measured && info.measured.w > 0)) ok.push(id);
+          else waiting.push(id);
+        }
+        return { ok, failed, waiting };
+      };
+      for (;;) {
+        const s = status();
+        if (!s.waiting.length || Date.now() > deadline) {
+          for (const id of s.waiting) s.failed.push({ id, name: store.get(id)!.name, error: store.get(id)?.code?.src ? 'It did not finish loading.' : 'Its preview could not be built.' });
+          return { ok: s.ok, failed: s.failed };
+        }
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    },
+    useRelay(id) {
+      const n = store.get(id);
+      const relay = n?.code?.relaySource;
+      if (!n?.code || !relay) return false;
+      store.transact(() => {
+        n.code = { ...n.code!, storyId: undefined, src: null, source: relay, file: relay.file, relaySource: undefined };
+      });
+      editor.code.info.delete(id);
+      reconnectComponents();
+      return true;
     },
     addVariant(id) {
       const n = store.get(id);
       if (!n || n.type !== 'code' || !n.code) return undefined;
       const code = n.code;
       const copy = store.transact(() => {
-        // Make room: layers to the right on the same row shift over, like inserting into a row in Figma.
+        // Make room: layers to the right on the same row shift over.
         const siblings = n.parent ? store.get(n.parent)?.children ?? [] : store.doc.root;
         for (const id of siblings) {
           const o = store.get(id);

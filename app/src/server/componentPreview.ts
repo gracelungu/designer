@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import type { PluginOption } from 'vite';
 import { componentKey, type ComponentEntry } from '../shared/protocol.js';
 import { componentPath } from './project.js';
+import { SNAPSHOT_JS } from './snapshot.js';
 import { detectPackageManager, readPackageJson } from './setup.js';
 
 type PreviewRecipe = { renderer?: string; styles?: string[]; props?: Record<string, unknown>; aliases?: Record<string, string> };
@@ -360,7 +361,7 @@ export class ComponentPreviews {
       },
     });
     if (!('output' in result)) throw new Error('The component build did not return browser files.');
-    const files = new Map<string, string | Uint8Array>([['bridge.js', bridge(component, recipe, !template)], ['frame.css', FRAME_CSS]]);
+    const files = new Map<string, string | Uint8Array>([['bridge.js', bridge(component, recipe, !template) + '\n' + SNAPSHOT_JS], ['frame.css', FRAME_CSS]]);
     let page = 'index.html';
     let html = '';
     for (const item of result.output) {

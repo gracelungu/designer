@@ -5,9 +5,11 @@ import { PropRow, useCanvasTick } from './CodePanel';
  * The props of a selected live component, in the Style panel, so editing
  * them doesn't need the Code view. Prop edits re-render the real component; changes go to code from Branches.
  */
-export function ComponentProperties({ editor, onVariant, onSend, pending }: {
+export function ComponentProperties({ editor, onVariant, onEditAsDesign, onSend, pending }: {
   editor: Editor;
   onVariant: (id: string) => void;
+  /** Turns the live component into editable design layers. */
+  onEditAsDesign: (id: string) => void;
   onSend: () => void;
   /** Layers whose edits are not in the code yet. */
   pending: number;
@@ -40,6 +42,7 @@ export function ComponentProperties({ editor, onVariant, onSend, pending }: {
       <div className="cprop-actions">
         <button className="btn small" onClick={() => onVariant(n.id)}>Add variant</button>
         <button className="btn small" onClick={() => editor.code.interact(n.id)}>Interact</button>
+        <button className="btn small" disabled={!code.src} title="Make editable layers from this component (Alt+Mod+E)" onClick={() => onEditAsDesign(n.id)}>Edit as design</button>
         {pending > 0 && <button className="btn small primary" onClick={onSend}>Send {pending} change{pending === 1 ? '' : 's'} to code</button>}
       </div>
     </section>

@@ -360,6 +360,59 @@ describe('page health', () => {
 });
 
 describe('isolated source previews', () => {
+  it('puts every component on the canvas, checks they render, and turns one into an editable design', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'designer-render-check-')));
+    const project = join(dir, 'project');
+    const oldCatalog = process.env.FAKE_CLAUDE_CATALOG;
+    process.env.FAKE_CLAUDE_CATALOG = JSON.stringify({ components: [{
+      name: 'Metrics', file: 'widgets/metrics.el', exportName: '', framework: 'custom', group: 'Instruments',
+      renderer: "import source from './metrics.el?raw'; export function mount(root) { root.innerHTML = '<div style=\"padding:12px;background:rgb(240, 240, 240);border-radius:8px\"><span>' + source + '</span></div>'; }",
+    }] });
+    mkdirSync(join(project, 'src', 'components'), { recursive: true });
+    mkdirSync(join(project, 'widgets'));
+    symlinkSync(join(APP, 'node_modules'), join(project, 'node_modules'), 'junction');
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ dependencies: { react: '*', 'react-dom': '*' } }));
+    writeFileSync(join(project, 'src', 'components', 'Tag.tsx'), "export function Tag({ label = 'New' }: { label?: string }) { return <span style={{ padding: 4, background: 'rgb(8, 92, 81)', color: 'white' }}>{label}</span>; }");
+    writeFileSync(join(project, 'widgets', 'metrics.el'), 'Weekly visitors');
+    const server = await startServer({ workspace: join(dir, 'Designer'), staticDir: STATIC, pickFolder: async () => ({ path: project, available: true }) });
+    let p: Page | undefined;
+    try {
+      p = await openPage(server.url);
+      await p.locator('.navbar').waitFor();
+      await fileMenu(p, 'Import repository…');
+      const dialog = p.getByRole('dialog', { name: 'Import repository' });
+      // No Storybook here, so the relay renders everything.
+      await dialog.getByText('No Storybook in this repo', { exact: false }).waitFor();
+      await dialog.getByRole('button', { name: /^Put 2 on the canvas$/ }).click({ timeout: 30000 });
+      await dialog.getByText('2 of 2', { exact: true }).waitFor({ timeout: 60000 });
+      expect(await dialog.getByRole('list', { name: 'Components that did not render' }).count()).toBe(0);
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'render-check.png') });
+      await dialog.getByRole('button', { name: 'Done' }).click();
+
+      // Right-click a live component: Edit as design makes editable layers from what it rendered.
+      await p.frameLocator('iframe[title="Metrics"]').getByText('Weekly visitors').waitFor();
+      const box = await p.locator('.dz-live-node', { has: p.locator('iframe[title="Metrics"]') }).boundingBox();
+      await p.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await p.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, { button: 'right' });
+      await p.locator('.dz-menu-item', { hasText: 'Edit as design' }).click();
+      await expect.poll(() => p!.evaluate(() => {
+        const { store } = (window as unknown as { __designer: { host: { editor: { store: import('../../../editor/src/index.js').Store } } } }).__designer.host.editor;
+        const frame = store.doc.root.map((id: string) => store.get(id)).find((n) => n?.name === 'Metrics (design)');
+        if (!frame) return null;
+        const texts: string[] = [];
+        const walk = (id: string) => { const n = store.get(id); if (!n) return; if (n.type === 'text') texts.push(n.text.content); (n.children ?? []).forEach(walk); };
+        walk(frame.id);
+        return { linked: frame.codeLink?.file, texts };
+      }), { timeout: 15000 }).toEqual({ linked: 'widgets/metrics.el', texts: ['Weekly visitors'] });
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'edit-as-design.png') });
+    } finally {
+      if (oldCatalog === undefined) delete process.env.FAKE_CLAUDE_CATALOG;
+      else process.env.FAKE_CLAUDE_CATALOG = oldCatalog;
+      await p?.context().close();
+      server.close();
+    }
+  });
+
   it('runs the discovery skill when a folder is selected and mounts the discovered components', async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'designer-source-preview-')));
     const project = join(dir, 'project');

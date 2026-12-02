@@ -345,6 +345,19 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   };
   askRef.current = (text) => ask(text);
 
+  // "Edit as design" (context menu, Alt+Mod+E, or the props panel): the live component becomes editable layers
+  // next to it, then Claude tidies them into a proper design that stays linked to the code.
+  host.onEditAsDesign = (id) => void (async () => {
+    setToast({ text: 'Turning the component into layers…', busy: true });
+    try {
+      const r = await host.editAsDesign(id);
+      setToast({ text: `Made ${r.layers} editable layer${r.layers === 1 ? '' : 's'} from the component.${agentReady ? ' Claude is tidying them up.' : ''}${r.truncated ? ' It was large, so only the first part was copied.' : ''}` });
+      if (agentReady) ask(editAsDesignPrompt(r.id), false);
+    } catch (e) {
+      setToast({ text: (e as Error).message });
+    }
+  })();
+
   const newChat = (resume?: string) => {
     dispatch({ type: 'reset' });
     socket.send({ type: 'start', resume, model: prefs.model, effort: prefs.effort, mode: prefs.mode });
@@ -654,7 +667,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           <div className={`pane ${side === 'design' ? '' : 'hidden'}`}>
             <Adopt el={host.propsEl} className="props-slot" />
             <div className="props-extra">
-              <ComponentProperties editor={editor} pending={sync.pending().length} onVariant={(id) => void host.addVariant(id)} onSend={() => { setLeft('branches'); openSync(); }} />
+              <ComponentProperties editor={editor} pending={sync.pending().length} onVariant={(id) => void host.addVariant(id)} onEditAsDesign={(id) => host.onEditAsDesign?.(id)} onSend={() => { setLeft('branches'); openSync(); }} />
               <RenderedStyles editor={editor} />
               {project && <LayerTokens editor={editor} onOpenTokens={openTokens} />}
             </div>
@@ -728,15 +741,26 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
             setLeft('assets');
             return info;
           }}
-          onPlace={async (components) => {
+          onPlace={async (components, opts) => {
             const target = project?.path;
             if (!target) return;
             // The canvas of a newly opened project loads first; wait for it before placing.
             for (let i = 0; i < 100 && openingRef.current; i++) await new Promise((r) => setTimeout(r, 100));
-            const r = await host.placeComponents(target, components);
+            const r = await host.placeComponents(target, components, opts);
             setLeft('file');
-            setToast({ text: r.placed ? `Put ${r.placed} components on the Components page. Select one to edit its props.` : 'These components are already on the Components page.' });
+            if (!r.placed) {
+              setToast({ text: 'These components are already on the Components page.' });
+              return;
+            }
+            return r;
           }}
+          check={(ids) => host.checkRenders(ids)}
+          toRelay={(id) => host.useRelay(id)}
+          onAskFix={(failed) => ask([
+            `${failed.length} component${failed.length === 1 ? '' : 's'} on the Components page did not render on the canvas:`,
+            ...failed.map((f) => `- ${f.name}: ${f.error}`),
+            'Find out why each one fails to mount (missing providers, global CSS, required props, aliases) and fix the relay in .designer/components.json so they render. Do not change the components themselves.',
+          ].join('\n'), false)}
         />
       )}
       {modal === 'save' && (
@@ -848,4 +872,15 @@ function lsDel(k: string) {
   } catch {
     // ignore
   }
+}
+
+function editAsDesignPrompt(id: string) {
+  return [
+    `I turned a live component into editable layers: the frame ${id} on the canvas, linked to its code.`,
+    'Tidy it into a design a designer can work with, using the canvas tools:',
+    '- Name the layers by their role (Label, Icon, Container…), not by CSS class.',
+    '- Use auto layout where the code lays things out with flex or grid, with the same gaps and padding.',
+    "- Map colors, type and radii to this repo's design tokens and styles where they match.",
+    '- Keep the frame linked to its code, and do not change any code.',
+  ].join('\n');
 }

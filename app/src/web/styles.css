@@ -739,6 +739,17 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .import-steps li.on .import-step-num, .import-steps li.done .import-step-num { background: var(--primary); color: var(--on-primary); }
 .relay-note { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
 .relay-note .btn { margin-left: auto; }
+.storybook-row { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 10px; font-size: 12px; line-height: 1.45; }
+.storybook-row .dot { flex: none; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--text-3, #999); }
+.storybook-row.starting .dot { background: var(--text-2, #666); animation: storybook-pulse 1s ease-in-out infinite; }
+.storybook-row.running .dot { background: #1f9d55; }
+.storybook-row.failed .dot { background: #d14343; }
+.storybook-cmd { display: block; margin-top: 3px; font-size: 11px; word-break: break-all; }
+.storybook-detail { display: block; margin-top: 3px; font-size: 11px; white-space: pre-wrap; max-height: 80px; overflow: auto; }
+@keyframes storybook-pulse { 50% { opacity: 0.35; } }
+.render-failures { list-style: none; margin: 0 0 10px; padding: 0; max-height: 200px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.render-failures li { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; font-size: 12px; border-top: 1px solid var(--border); }
+.render-failures li:first-child { border-top: 0; }
 .place-groups { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; max-height: 260px; overflow: auto; }
 .place-groups li + li { border-top: 1px solid var(--line); }
 .place-groups label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; }
