@@ -3,6 +3,7 @@
 import { AssetsPanel, bindShortcuts, cssFor, emptyDoc, Editor, exportSVG, structure, LayersPanel, PagesPanel, Presenter, PropertiesPanel, Toolbar } from '../../../../editor/src/index.js';
 import { componentKey, type CanvasComment, type CanvasOp, type ComponentEntry, type ComponentSource, type PreviewFrame } from '../../shared/protocol';
 import { api } from '../api';
+import { externalPaste } from './paste';
 import { buildNodes, canvasState, freeSpot, placeAt, selectionContext, storyIds, applySimple } from './convert';
 
 export interface CanvasHost {
@@ -71,6 +72,8 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
   new Toolbar(editor, toolbarEl, { onAskAI, devMode: () => !!host?.devMode });
   const presenter = new Presenter(editor);
   bindShortcuts(editor, { layers, onAskAI });
+  // Layers copied in Figma, and SVG markup, paste in as canvas layers.
+  editor.pasteHandlers.push(externalPaste(editor));
 
   // Save the canvas next to the project (in .designer/canvas.json), so it travels with the repo.
   // Comments are saved on their own, one file per thread, as soon as they change.

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { HttpError } from './http.js';
 import { convertFigmaNodes, imageRefs, vectorIds, type ConvertAssets, type FigmaRestNode } from '../shared/figmaConvert.js';
 import { parseFigmaLink, type FigmaLink } from '../shared/figmaLinks.js';
-import type { CanvasOp } from '../shared/protocol.js';
+import type { CanvasOp, SimpleNode } from '../shared/protocol.js';
 import { loadPairCode, type BridgePage, type FigmaBridge } from './figmaBridge.js';
 import { clearFigmaData, FigmaApiError, FigmaRest, readAccount, writeAccount } from './figmaRest.js';
 
@@ -24,6 +24,18 @@ export interface FigmaImportDeps {
   askCanvas: (op: CanvasOp) => Promise<unknown>;
   /** Figma's REST API base (tests point it at a stand-in). */
   apiBase?: string;
+  /** The Figma desktop app's MCP server, when it is running: what is selected and a picture of a node. */
+  desktopMcp?: () => Promise<{ selection: { id: string; name: string; width?: number; height?: number }[]; screenshot: (id: string) => Promise<string | null> } | undefined>;
+}
+
+/** What a paste from Figma turns into: layers to place, or why there are none. */
+export interface FigmaPasteResult {
+  source: 'bridge' | 'desktop' | 'none';
+  nodes: SimpleNode[];
+  layers: number;
+  notes: string[];
+  /** For source 'none': what the person can do. */
+  reason?: string;
 }
 
 export function figmaImportRoutes(d: FigmaImportDeps): Record<string, Route> {
@@ -158,6 +170,44 @@ export function figmaImportRoutes(d: FigmaImportDeps): Record<string, Route> {
     },
 
     'POST /api/figma/focus': wrap(async (body) => d.bridge.ask('focus', { id: String(body.id) })),
+
+    /**
+     * Someone copied layers in Figma and pasted them on the canvas. The clipboard only tells us that
+     * it came from Figma, so the layers are read from what is selected in Figma right now, which is
+     * what was just copied: through Designer Bridge as editable layers, else through the desktop
+     * app's MCP server as pictures. Nothing is placed here; the canvas places them where it pastes.
+     */
+    'POST /api/figma/paste': wrap(async (): Promise<FigmaPasteResult> => {
+      const s = d.bridge.status();
+      if (s.connected) {
+        const ids = (s.selection ?? []).map((f) => f.id);
+        if (!ids.length) return { source: 'none', nodes: [], layers: 0, notes: [], reason: 'Nothing is selected in Figma. Select the layers in Figma, copy them and paste again.' };
+        const r = await d.bridge.ask<{ nodes: FigmaRestNode[]; vectors: Record<string, string>; images: Record<string, string> }>('export', { ids }, 180000);
+        const result = convertFigmaNodes(r.nodes, { vectors: r.vectors, images: r.images });
+        return { source: 'bridge', nodes: result.nodes, layers: result.count, notes: result.notes };
+      }
+      const mcp = await d.desktopMcp?.().catch(() => undefined);
+      if (mcp?.selection.length) {
+        const nodes: SimpleNode[] = [];
+        let x = 0;
+        for (const f of mcp.selection.slice(0, 20)) {
+          const src = await mcp.screenshot(f.id).catch(() => null);
+          if (!src) continue;
+          const w = f.width ?? 200;
+          nodes.push({ type: 'image', name: f.name, x, y: 0, w, h: f.height ?? 200, imageUrl: src });
+          x += w + 40;
+        }
+        if (nodes.length)
+          return { source: 'desktop', nodes, layers: nodes.length, notes: ['Pasted as pictures. Open the Designer Bridge plugin in Figma to paste editable layers.'] };
+      }
+      return {
+        source: 'none',
+        nodes: [],
+        layers: 0,
+        notes: [],
+        reason: 'To paste editable layers from Figma, open the Designer Bridge plugin in Figma (Plugins → Development → Designer Bridge), then copy and paste again.',
+      };
+    }),
 
     'POST /api/figma/import': wrap(async (body) => {
       const ids = (Array.isArray(body.ids) ? body.ids : []).map(String);

@@ -775,7 +775,18 @@ export async function startServer(opts: ServerOptions = {}) {
       await p.resolve(Number(body.pr), String(body.threadId), !!body.resolved);
       return p.threads(Number(body.pr));
     },
-    ...figmaImportRoutes({ workspace, bridge, askCanvas, apiBase: opts.figmaApiBase }),
+    ...figmaImportRoutes({
+      workspace,
+      bridge,
+      askCanvas,
+      apiBase: opts.figmaApiBase,
+      desktopMcp: async () => {
+        const { status, client } = await figmaStatus(opts.figmaUrls);
+        if (!client || status.state !== 'connected') return undefined;
+        figma = client;
+        return { selection: status.selection ?? [], screenshot: (id) => client.screenshot(id) };
+      },
+    }),
     'GET /api/figma/status': async (_b, url) => {
       const custom = url.searchParams.get('url');
       const { status, client } = await figmaStatus(custom ? [custom] : opts.figmaUrls);

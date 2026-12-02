@@ -27,6 +27,21 @@ Designer only reads what you open or pick in this window. Nothing is fetched in 
 The box at the top takes any Figma link: team, project/folder, file, branch, page or frame. A frame
 link opens its page with that frame picked.
 
+## Copy and paste
+
+With Designer Bridge running, copy layers in Figma and paste them on the canvas. Figma's clipboard
+holds Figma's own encoded data, which Designer does not decode: it only notices that the paste came
+from Figma (`isFigmaClipboard` in `app/src/shared/clipboard.ts`) and asks the plugin for what is
+selected in Figma, which is what was just copied (`POST /api/figma/paste`). The layers go through
+the same converter as an import and land in the middle of the view.
+
+Fallbacks, in order: the desktop MCP server's pictures of the selection; an SVG or PNG on the
+clipboard (Figma's *Copy as SVG* / *Copy as PNG*); a toast with the plugin's setup steps. SVG
+markup from any app pastes as layers (`app/src/web/canvas/svgPaste.ts`): rectangles, circles,
+ellipses and text become editable shapes, a clipped group becomes a frame (taking its full-size
+background rectangle as its fill), and everything else comes in as a picture of just that element.
+The markup is sanitised (scripts, event handlers and outside links removed) before it is measured.
+
 ## What Figma's API offers (checked December 2026)
 
 | Need | What exists | How Designer uses it |

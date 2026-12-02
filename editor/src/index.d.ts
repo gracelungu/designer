@@ -88,6 +88,9 @@ export declare class Editor {
   rect(): DOMRect;
   viewRect(): { x: number; y: number; w: number; h: number };
   pickImages(): void;
+  insertImages(files: File[], at?: { x: number; y: number }): Promise<string[] | undefined>;
+  /** Called first on every paste on the canvas; return true to take the paste. Read the data synchronously. */
+  pasteHandlers: ((data: DataTransfer) => boolean)[];
   showShortcuts?: () => void;
   viewOptions: Record<string, boolean>;
   setViewOption(key: string, value?: boolean): void;

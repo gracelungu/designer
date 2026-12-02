@@ -51,6 +51,8 @@ export class Editor {
     this.keys = { space: false, alt: false, shift: false, mod: false };
     this.pointer = { x: 0, y: 0, world: { x: 0, y: 0 }, inside: false };
     this.pendingImages = [];
+    /** Hosts add paste handlers here (see bindShortcuts); each returns true when it takes the paste. */
+    this.pasteHandlers = [];
     this.viewOptions = { rulers: false, pixelGrid: true, layoutGuides: true, outlines: false, snapToPixel: true, prototype: false, multiplayer: true };
     try { Object.assign(this.viewOptions, JSON.parse(localStorage.getItem('dz.view') || '{}'), { prototype: false }); } catch { /* private mode */ }
 
@@ -341,6 +343,7 @@ export class Editor {
       store.selection = ids;
     });
     store.emit('selection');
+    return ids;
   }
   /** Opens a file picker; images are then placed by clicking or dragging (place image). */
   pickImages() {
