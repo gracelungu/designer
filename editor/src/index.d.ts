@@ -24,7 +24,7 @@ export type EditorNode = {
   sizing?: { h: string; v: string };
   clip?: boolean;
   text?: any;
-  code?: { kind: 'component' | 'page'; src: string | null; title: string; hug: boolean; args: Record<string, unknown>; storyId?: string; file?: string; source?: { file: string; exportName: string }; url?: string; measured?: { w: number; h: number } };
+  code?: { kind: 'component' | 'page'; src: string | null; relaySource?: { file: string; exportName: string }; title: string; hug: boolean; args: Record<string, unknown>; storyId?: string; file?: string; source?: { file: string; exportName: string }; url?: string; measured?: { w: number; h: number } };
   codeLink?: { storyId?: string; file?: string; exportName?: string };
   [k: string]: any;
 };
@@ -77,7 +77,7 @@ export declare class Editor {
   constructor(root: HTMLElement, opts?: { store?: Store });
   root: HTMLElement;
   store: Store;
-  code: { info: Map<string, CodeInfo>; interacting: string | null; interact(id: string | null): void; post(id: string, msg: Record<string, unknown>): void; syncArgs(id: string, force?: boolean): void; frames: Map<string, any> };
+  code: { info: Map<string, CodeInfo>; interacting: string | null; interact(id: string | null): void; post(id: string, msg: Record<string, unknown>): void; syncArgs(id: string, force?: boolean): void; frames: Map<string, any>; snapshot(id: string, timeout?: number): Promise<{ w: number; h: number; nodes: any[]; truncated?: boolean }> };
   comments: { author: string; showAlways: boolean; openId: string | null; open(id: string): void; close(): void; render(): void; anchor(c: any): { x: number; y: number } };
   setTool(id: string): void;
   zoomToFit(): void;
@@ -111,7 +111,7 @@ export declare const commands: Record<string, (...args: any[]) => any>;
 export declare class Toolbar { constructor(editor: Editor, el: HTMLElement, opts?: { onAskAI?: (btn?: HTMLElement, text?: string) => void; onDevMode?: () => void; devMode?: () => boolean }); update(): void; openActions(): void; }
 export declare class LayersPanel { constructor(editor: Editor, el: HTMLElement); }
 export declare class PropertiesPanel { constructor(editor: Editor, el: HTMLElement, opts?: { layers?: LayersPanel; tabs?: string[] }); tab: string; }
-export declare function bindShortcuts(editor: Editor, opts?: { layers?: LayersPanel; onShortcuts?: () => void; onAskAI?: () => void }): { getClipboard(): unknown; unbind(): void };
+export declare function bindShortcuts(editor: Editor, opts?: { layers?: LayersPanel; onShortcuts?: () => void; onAskAI?: () => void; onEditAsDesign?: (id: string) => void }): { getClipboard(): unknown; unbind(): void };
 export declare const SHORTCUTS: [string, [string, string][]][];
 export declare function showMenu(items: any[], x: number, y: number, opts?: any): void;
 export declare function toast(text: string): void;

@@ -35,7 +35,7 @@ export const SHORTCUTS = [
     ['Show / hide', 'Shift Mod H'], ['Lock / unlock', 'Shift Mod L'], ['Nudge', 'Arrows (Shift for 10)'],
   ]],
   ['Components', [
-    ['Create component', 'Alt Mod K'], ['Detach instance', 'Alt Mod B'], ['Use as mask', 'Ctrl Mod M'],
+    ['Create component', 'Alt Mod K'], ['Edit live component as design', 'Alt Mod E'], ['Detach instance', 'Alt Mod B'], ['Use as mask', 'Ctrl Mod M'],
     ['Union / subtract', 'Alt Shift U / S'], ['Intersect / exclude', 'Alt Shift I / E'], ['Swap fill and stroke', 'Shift X'],
   ]],
   ['View', [
@@ -51,7 +51,7 @@ export const SHORTCUTS = [
   ['Text', [['Bold / italic / underline', 'Mod B / I / U'], ['Finish editing', 'Esc']]],
 ];
 
-export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
+export function bindShortcuts(editor, { layers, onShortcuts, onAskAI, onEditAsDesign } = {}) {
   const store = editor.store;
   let clipboard = null;
 
@@ -108,6 +108,10 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
       if (code === 'KeyY' && !e.shiftKey) return run(A.outlines.run);
       if (code === 'Backslash') return run(e.shiftKey ? A.minimize.run : A.hideUI.run);
       if (code === 'KeyC' && e.shiftKey) return run(A.copyPNG.run);
+      if (code === 'KeyE' && e.altKey && !e.shiftKey && onEditAsDesign) {
+        const sel = store.selected();
+        if (sel.length === 1 && sel[0].type === 'code' && sel[0].code?.kind === 'component') return run(() => onEditAsDesign(sel[0].id));
+      }
       if (code === 'KeyE' && e.shiftKey) return run(A.exportSel.run);
       if (code === 'KeyR' && e.shiftKey) return run(A.pasteReplace.run);
       if (code === 'Quote' && e.shiftKey) return run(A.snapPixel.run);
@@ -279,7 +283,7 @@ export function bindShortcuts(editor, { layers, onShortcuts, onAskAI } = {}) {
       if (b) store.transact(() => ids.forEach((id) => store.moveBy(id, Math.round(p.x - b.x), Math.round(p.y - b.y))));
     };
     const selectLayer = (chain || []).slice().reverse().map((id) => ({ label: store.get(id).name, checked: store.selection.includes(id), action: () => store.select([id]) }));
-    const items = contextMenu(editor, { paste: clipboard, pasteHere, selectLayer: selectLayer.length > 1 ? selectLayer : [] });
+    const items = contextMenu(editor, { paste: clipboard, pasteHere, selectLayer: selectLayer.length > 1 ? selectLayer : [], editAsDesign: onEditAsDesign });
     showMenu(items, e.clientX, e.clientY);
   });
 

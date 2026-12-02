@@ -18,8 +18,10 @@ import { describeSetup, ProjectRunner } from './runner.js';
 import { planProject } from './setup.js';
 import { ComponentCatalog, relayFile } from './componentCatalog.js';
 import { listBranches } from './branches.js';
+import { scriptCommand, storybookCli } from './storybookRun.js';
+import { pickFolder, type FolderPick } from './folderDialog.js';
 import { ComponentPreviews } from './componentPreview.js';
-import { componentKey, type ProjectInfo, type RecentProject } from '../shared/protocol.js';
+import { componentKey, type ProjectInfo, type RecentProject, type StorybookPlan } from '../shared/protocol.js';
 import { handleMcp, serveMcp, SYSTEM_PROMPT, type ToolHost } from './mcp.js';
 import { FigmaClient, figmaStatus, parseOutline } from './figma.js';
 import { FigmaBridge, loadPairCode } from './figmaBridge.js';
@@ -63,6 +65,8 @@ export interface ServerOptions {
   shooter?: Shooter;
   /** The gh CLI used to open pull requests (default: gh on PATH). */
   gh?: string;
+  /** For tests: stands in for the system folder dialog. */
+  pickFolder?: (o: { start?: string }) => Promise<FolderPick>;
   /** Wait after a change before the after screenshots, for dev servers to rebuild (ms). */
   settleMs?: number;
 }
@@ -296,6 +300,48 @@ export async function startServer(opts: ServerOptions = {}) {
     return url;
   }
 
+  // Import renders components through the repo's own Storybook when it has stories: the one already running,
+  // else its own script (run with its package manager), else Storybook's CLI with Designer's flags. When none
+  // of those comes up, components render through the relay instead.
+  let storybookPlan: { path: string; plan: StorybookPlan } | undefined;
+  async function prepareStorybook(): Promise<StorybookPlan> {
+    const cwd = requireProject();
+    const generation = projectGeneration;
+    const publish = (plan: StorybookPlan) => {
+      if (generation !== projectGeneration) return plan;
+      storybookPlan = { path: cwd, plan };
+      broadcast({ type: 'storybook-plan', path: cwd, plan });
+      return plan;
+    };
+    const info = await projectInfo(cwd);
+    const stories = info.stories.reduce((n, s) => n + s.stories.length, 0);
+    if (!stories) return publish({ state: 'none', stories, detail: 'No Storybook stories in this repo, so components render through the relay.' });
+    const running = storybook.url ?? await findRunningStorybook(info.stories.map((s) => s.file), info.scripts.storybook);
+    if (running) {
+      if (!storybook.url) {
+        storybook.adopt(cwd, running);
+        broadcast({ type: 'run', kind: 'storybook', url: running });
+      }
+      return publish({ state: 'running', how: 'running', url: running, stories });
+    }
+    const attempts: { how: 'script' | 'designer'; command: string }[] = [];
+    if (info.scripts.storybook) attempts.push({ how: 'script', command: await scriptCommand(cwd, 'storybook') });
+    const cli = await storybookCli(cwd);
+    if (cli) attempts.push({ how: 'designer', command: cli });
+    const errors: string[] = [];
+    for (const attempt of attempts) {
+      publish({ state: 'starting', ...attempt, stories });
+      try {
+        const url = await startDev('storybook', attempt.command);
+        return publish({ state: 'running', ...attempt, url, stories });
+      } catch (e) {
+        storybook.stop();
+        errors.push(`${attempt.command}: ${(e as Error).message.split('\n').slice(0, 3).join(' ')}`);
+      }
+    }
+    return publish({ state: 'failed', stories, detail: errors.length ? errors.join('\n') : 'Storybook is not installed in this repo.' });
+  }
+
   async function storybookUrl() {
     const cwd = requireProject();
     if (storybook.url && storybook.adopted) {
@@ -438,6 +484,8 @@ export async function startServer(opts: ServerOptions = {}) {
       return claude;
     },
     'GET /api/fs': async (_b, url) => listDir(resolve(url.searchParams.get('path') || homedir())),
+    // Opens the system folder dialog on this computer (the browser can't give a folder's path itself).
+    'POST /api/fs/pick-folder': async (body) => (opts.pickFolder ?? pickFolder)({ start: typeof body.start === 'string' && body.start ? body.start : undefined }),
     'POST /api/project': async (body) => openProject(String(body.path ?? ''), false, typeof body.setup === 'boolean' ? body.setup : undefined, body.rescan === true),
     'GET /api/projects/recent': async () => recentProjects(),
     'GET /api/home': async () => homeData({ workspace, recent: (await readSettings(workspace)).recentProjects ?? [], current: projectPath }),
@@ -498,6 +546,8 @@ export async function startServer(opts: ServerOptions = {}) {
       return openProject(target);
     },
     'GET /api/branches': async () => listBranches(requireProject(), { gh: opts.gh }),
+    'POST /api/storybook/prepare': async () => prepareStorybook(),
+    'GET /api/storybook/plan': async () => (storybookPlan && storybookPlan.path === projectPath ? storybookPlan.plan : null),
     'POST /api/project/close': async () => {
       projectGeneration++;
       catalog.close();

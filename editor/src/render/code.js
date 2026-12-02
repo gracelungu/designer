@@ -95,9 +95,25 @@ export class CodeLayer {
       info.styles = d.styles;
     } else if (d.type === 'error') {
       info.error = d.message;
+    } else if (d.type === 'snapshot') {
+      const wait = this.snapshots?.get(d.requestId);
+      if (wait) { this.snapshots.delete(d.requestId); wait(d); }
+      return;
     }
     this.info.set(id, info);
     this.store.emit('code');
+  }
+
+  /** Asks a live frame to describe what it rendered as plain layers (see the app's snapshot script). */
+  snapshot(id, timeout = 5000) {
+    if (!this.frames.get(id)) return Promise.reject(new Error('This component is not on screen.'));
+    this.snapshots = this.snapshots || new Map();
+    const requestId = Math.random().toString(36).slice(2);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.snapshots.delete(requestId); reject(new Error('The component did not answer. Wait for it to finish loading, then try again.')); }, timeout);
+      this.snapshots.set(requestId, (d) => { clearTimeout(timer); if (d.error) reject(new Error(d.error)); else resolve(d); });
+      this.post(id, { type: 'snapshot', requestId });
+    });
   }
 
   /** A resize by hand turns hugging off (Hug becomes Fixed). */

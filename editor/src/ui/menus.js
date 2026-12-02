@@ -169,7 +169,7 @@ export function setTheme(t) {
 try { const t = localStorage.getItem('dz.theme'); if (t && t !== 'system') document.documentElement.dataset.theme = t; } catch { /* private mode */ }
 
 /** Right-click menu on a layer (or the canvas), with submenus. */
-export function contextMenu(editor, { paste, pasteHere, selectLayer = [] } = {}) {
+export function contextMenu(editor, { paste, pasteHere, selectLayer = [], editAsDesign } = {}) {
   const A = actions(editor);
   const i = (id) => item(A, id);
   const store = editor.store;
@@ -185,7 +185,10 @@ export function contextMenu(editor, { paste, pasteHere, selectLayer = [] } = {})
     ];
   }
   const inst = sel.some(F.isInstance);
+  const live = sel.length === 1 && sel[0].type === 'code' && sel[0].code?.kind === 'component' ? sel[0] : null;
   return [
+    live && editAsDesign ? { label: 'Edit as design', shortcut: 'Alt Mod E', action: () => editAsDesign(live.id) } : null,
+    live && editAsDesign ? '-' : null,
     i('copy'), i('cut'), { label: 'Paste here', disabled: !paste, action: pasteHere }, i('pasteReplace'),
     { label: 'Copy/Paste as', items: [i('copyPNG'), i('copySVG'), i('copyCSS'), i('copyLink'), '-', i('copyProps'), i('pasteProps')] },
     selectLayer.length ? { label: 'Select layer', items: selectLayer } : null,
