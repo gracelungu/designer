@@ -137,6 +137,17 @@ export interface ComponentCatalogStatus {
   updatedAt?: number;
 }
 
+/** How the import renders components through the repo's own Storybook, when it has stories. */
+export interface StorybookPlan {
+  state: 'none' | 'starting' | 'running' | 'failed';
+  /** Already running on this computer, started with the repo's own script, or started with Designer's command. */
+  how?: 'running' | 'script' | 'designer';
+  command?: string;
+  url?: string;
+  stories: number;
+  detail?: string;
+}
+
 /** A project opened before, for the Projects list. */
 export interface RecentProject {
   path: string;
@@ -619,6 +630,7 @@ export type ServerMessage =
   | { type: 'component-catalog'; project: ProjectInfo }
   | { type: 'component-scan'; path: string; catalog: ComponentCatalogStatus }
   | { type: 'run'; kind: 'app' | 'storybook'; url: string }
+  | { type: 'storybook-plan'; path: string; plan: StorybookPlan }
   | { type: 'setup'; setup: SetupState | null }
   | { type: 'canvas-op'; requestId: string; op: CanvasOp }
   | { type: 'sync'; job: SyncJob }

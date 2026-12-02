@@ -88,6 +88,15 @@ export function reviewImage(id: string, file: string, bust = '') {
   return `/api/review-image?id=${encodeURIComponent(id)}&file=${encodeURIComponent(file)}&token=${encodeURIComponent(token())}${bust ? `&v=${bust}` : ''}`;
 }
 
+/**
+ * Opens the system folder dialog: Electron's in the desktop app, otherwise one the local server opens on this
+ * computer. `available` is false when neither can show one, and the caller falls back to its own list.
+ */
+export async function chooseFolder(start?: string): Promise<{ path: string | null; available: boolean }> {
+  if (window.designerNative) return { path: await window.designerNative.pickFolder(), available: true };
+  return api<{ path: string | null; available: boolean }>('/api/fs/pick-folder', { start });
+}
+
 /** The card image for a design file (rendered by the canvas when it was last saved on this computer). */
 export function fileThumb(project: string | null, file: string, bust: number) {
   return `/api/home/thumb?file=${encodeURIComponent(file)}${project ? `&path=${encodeURIComponent(project)}` : ''}&token=${encodeURIComponent(token())}&v=${Math.round(bust)}`;

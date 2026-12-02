@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentEntry, ProjectInfo, RecentProject } from '../../shared/protocol';
-import { api } from '../api';
+import type { ComponentEntry, ProjectInfo, RecentProject, StorybookPlan } from '../../shared/protocol';
+import { api, chooseFolder, socket } from '../api';
 import { ProjectScan } from './ComponentsPanel';
 import { ProjectPicker } from './ProjectPicker';
 
-type Step = 'projects' | 'folder' | 'relay' | 'place';
+type Step = 'projects' | 'folder' | 'relay' | 'place' | 'check';
+type Failure = { id: string; name: string; error: string };
 
 const STEPS: { id: Step; label: string }[] = [
   { id: 'folder', label: 'Choose folder' },
-  { id: 'relay', label: 'Claude sets up the relay' },
+  { id: 'relay', label: 'Set up rendering' },
   { id: 'place', label: 'Components on the canvas' },
+  { id: 'check', label: 'Check they render' },
 ];
 
 function ago(t: number) {
@@ -26,14 +28,20 @@ function ago(t: number) {
  * Claude Code reads it and saves a component relay in the repo (.designer/components.json) that says how each
  * component mounts; then every component goes onto a Components page, live, with its props editable.
  */
-export function ImportRepository({ home, project, start, demo, onOpen, onPlace, onClose }: {
+export function ImportRepository({ home, project, start, demo, onOpen, onPlace, check, toRelay, onAskFix, onClose }: {
   home: string;
   project: ProjectInfo | null;
   start: 'projects' | 'folder';
   /** Opens Designer's demo project instead. */
   demo?: () => Promise<void>;
   onOpen: (path: string, rescan: boolean) => Promise<ProjectInfo>;
-  onPlace: (components: ComponentEntry[]) => Promise<void>;
+  onPlace: (components: ComponentEntry[], opts: { storybook: boolean }) => Promise<{ ids: string[]; viaStorybook: number } | void>;
+  /** Waits until each placed component rendered or failed. */
+  check?: (ids: string[]) => Promise<{ ok: string[]; failed: Failure[] }>;
+  /** Switches a component that failed in Storybook to the relay. */
+  toRelay?: (id: string) => boolean;
+  /** Asks Claude to look into components that don't render. */
+  onAskFix?: (failed: Failure[]) => void;
   onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>(start);
@@ -43,6 +51,10 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
   const [busy, setBusy] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const advanced = useRef(false);
+  const [picking, setPicking] = useState<'idle' | 'open' | 'unavailable'>('idle');
+  const pickRun = useRef(0);
+  const [plan, setPlan] = useState<StorybookPlan>();
+  const [result, setResult] = useState<{ total: number; ok: number; viaStorybook: number; fellBack: number; failed: Failure[] }>();
 
   useEffect(() => {
     void api<RecentProject[]>('/api/projects/recent').then(setRecent, () => setRecent([]));
@@ -51,14 +63,21 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
   const opened = project && target && project.path === target ? project : undefined;
   const catalog = opened?.catalog;
 
-  // Claude finished (or the repo already had a relay): go on to placing the components.
   useEffect(() => {
-    if (step !== 'relay' || !opened || advanced.current) return;
+    const off = socket.on((m) => {
+      if (m.type === 'storybook-plan' && m.path === target) setPlan(m.plan);
+    });
+    return () => void off();
+  }, [target]);
+
+  // Claude finished (or the repo already had a relay) and Storybook is up or ruled out: place the components.
+  useEffect(() => {
+    if (step !== 'relay' || !opened || advanced.current || !plan || plan.state === 'starting') return;
     if (catalog?.state === 'ready' || catalog?.state === 'local') {
       advanced.current = true;
       setStep('place');
     }
-  }, [step, opened, catalog]);
+  }, [step, opened, catalog, plan]);
 
   const open = async (path: string, rescan = false) => {
     setError('');
@@ -67,12 +86,52 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
       advanced.current = false;
       const info = await onOpen(path, rescan);
       setTarget(info.path);
+      setPlan(undefined);
+      // Storybook first: the repo's own running one, its own script, or Storybook's CLI; else the relay.
+      void api<StorybookPlan>('/api/storybook/prepare', {}).then(setPlan, (e: Error) => setPlan({ state: 'failed', stories: 0, detail: e.message }));
       setStep('relay');
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
+  };
+
+  // Choosing a folder opens the system's own folder window; the in-app list is only a fallback.
+  const pick = async () => {
+    const run = ++pickRun.current;
+    setError('');
+    setPicking('open');
+    try {
+      const r = await chooseFolder();
+      if (run !== pickRun.current) return;
+      if (!r.available) return setPicking('unavailable');
+      setPicking('idle');
+      if (r.path) await open(r.path);
+      else if (start === 'folder') onClose();
+      else setStep('projects');
+    } catch (e) {
+      if (run !== pickRun.current) return;
+      setPicking('idle');
+      setError((e as Error).message);
+    }
+  };
+  const asked = useRef(false);
+  useEffect(() => {
+    if (step !== 'folder') {
+      asked.current = false;
+      return;
+    }
+    if (asked.current) return;
+    asked.current = true;
+    void pick();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const leaveFolder = () => {
+    pickRun.current++;
+    setPicking('idle');
+    if (start === 'projects') setStep('projects');
+    else onClose();
   };
 
   const groups = useMemo(() => {
@@ -90,8 +149,18 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
     setBusy(true);
     setError('');
     try {
-      await onPlace(chosen);
-      onClose();
+      const placed = await onPlace(chosen, { storybook: plan?.state === 'running' });
+      if (!placed || !check) return onClose();
+      setStep('check');
+      setResult(undefined);
+      let first = await check(placed.ids);
+      // Anything that didn't load from Storybook gets a second try through the relay.
+      const retry = first.failed.filter((f) => toRelay?.(f.id));
+      if (retry.length) {
+        const again = await check(retry.map((f) => f.id));
+        first = { ok: [...first.ok, ...again.ok], failed: [...first.failed.filter((f) => !retry.some((r) => r.id === f.id)), ...again.failed] };
+      }
+      setResult({ total: placed.ids.length, ok: first.ok.length, viaStorybook: placed.viaStorybook - retry.length, fellBack: retry.length, failed: first.failed });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -153,9 +222,16 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
 
             {step === 'folder' && (
               <>
-                <ProjectPicker embedded home={home} current={project?.path} title="" body="Pick the repository’s folder. Designer never changes your files without showing you first." action="Import this folder" onOpen={(path) => open(path)} />
+                {picking === 'unavailable' ? (
+                  <ProjectPicker embedded home={home} current={project?.path} title="" body="This computer has no folder window Designer can open, so pick the repository’s folder here." action="Import this folder" onOpen={(path) => open(path)} />
+                ) : picking === 'open' ? (
+                  <p className="folder-waiting" role="status">Choose the repository’s folder in the window that opened. Designer only reads it until you send changes back.</p>
+                ) : (
+                  <p>Pick the repository’s folder. Designer only reads it until you send changes back.</p>
+                )}
                 <div className="actions">
-                  <button className="btn" onClick={() => (start === 'projects' ? setStep('projects') : onClose())}>{start === 'projects' ? 'Back' : 'Cancel'}</button>
+                  <button className="btn" onClick={leaveFolder}>{start === 'projects' ? 'Back' : 'Cancel'}</button>
+                  {picking === 'idle' && <button className="btn primary" disabled={busy} onClick={() => void pick()}>Choose folder…</button>}
                 </div>
               </>
             )}
@@ -167,11 +243,12 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
                     ? <>This repo already has a component relay, so its components can open right away.</>
                     : <>Your local Claude Code is reading <strong>{opened?.name ?? 'the repository'}</strong> to find its components and work out how each one mounts. It saves this as a relay in <code>.designer/components.json</code>, so the next open is instant and teammates get it when they pull. It only reads files.</>}
                 </p>
+                <StorybookRow plan={plan} />
                 {catalog ? <ProjectScan status={catalog} count={opened?.components.length ?? 0} onAgentSetup={onClose} /> : <div className="hint">Opening the folder…</div>}
                 {catalog?.state === 'failed' && <p className="error-box">Claude could not finish the relay. You can try again, or go on with the {opened?.components.length ?? 0} components Designer found by itself.</p>}
                 <div className="actions">
                   {catalog?.state === 'failed' && <button className="btn" disabled={busy} onClick={() => target && void open(target, true)}>Try again</button>}
-                  {(catalog?.state === 'failed' || catalog?.state === 'local') && <button className="btn primary" onClick={() => setStep('place')}>Continue</button>}
+                  {(catalog?.state === 'failed' || catalog?.state === 'local') && plan?.state !== 'starting' && <button className="btn primary" onClick={() => setStep('place')}>Continue</button>}
                   {catalog?.state === 'scanning' && <button className="btn" onClick={onClose}>Finish in the background</button>}
                 </div>
               </>
@@ -183,6 +260,7 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
                   Found <strong>{opened.components.length} component{opened.components.length === 1 ? '' : 's'}</strong> in {opened.name}.
                   They go on a <strong>Components</strong> page, rendered from the real code. Select one to edit its props in the right panel, add variants, and send changes back to the repo from <strong>Branches</strong>.
                 </p>
+                <StorybookRow plan={plan} compact />
                 {catalog?.state === 'local' && catalog.detail && <p className="hint" style={{ padding: 0 }}>Claude Code is not connected, so these are the components Designer found by itself. {catalog.detail}</p>}
                 {catalog?.relay && (
                   <div className="relay-note">
@@ -218,10 +296,65 @@ export function ImportRepository({ home, project, start, demo, onOpen, onPlace, 
                 </div>
               </>
             )}
+
+            {step === 'check' && (
+              <>
+                {!result ? (
+                  <p role="status">Checking that every component renders on the canvas…</p>
+                ) : (
+                  <>
+                    <p role="status" className="render-summary">
+                      <strong>{result.ok} of {result.total}</strong> component{result.total === 1 ? '' : 's'} render.
+                      {' '}{renderSources(result)}
+                    </p>
+                    {result.failed.length > 0 && (
+                      <ul className="render-failures" aria-label="Components that did not render">
+                        {result.failed.map((f) => (
+                          <li key={f.id}><strong>{f.name}</strong><span className="faint">{f.error}</span></li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+                <div className="actions">
+                  {result && result.failed.length > 0 && onAskFix && <button className="btn" onClick={() => { onAskFix(result.failed); onClose(); }}>Ask Claude to fix</button>}
+                  <button className="btn primary" disabled={!result} onClick={onClose}>Done</button>
+                </div>
+              </>
+            )}
           </>
         )}
         {error && <p className="error-box" role="alert" style={{ marginTop: 10 }}>{error}</p>}
       </div>
     </div>
   );
+}
+
+function StorybookRow({ plan, compact }: { plan?: StorybookPlan; compact?: boolean }) {
+  if (!plan) return compact ? null : <div className="storybook-row"><span className="dot" /> Looking for Storybook…</div>;
+  if (plan.state === 'none') return compact ? null : <div className="storybook-row faint">No Storybook in this repo, so components render through the relay.</div>;
+  const how = plan.how === 'running' ? 'already running' : plan.how === 'script' ? 'with the repo’s own script' : plan.how === 'designer' ? 'with Storybook’s CLI' : '';
+  return (
+    <div className={`storybook-row ${plan.state}`} role="status">
+      <span className="dot" />
+      <span>
+        {plan.state === 'starting' && <>Starting Storybook {how}…</>}
+        {plan.state === 'running' && <>Storybook is {plan.how === 'running' ? 'running' : `running, started ${how}`}. {plan.stories} stor{plan.stories === 1 ? 'y' : 'ies'} render from it; the rest use the relay.</>}
+        {plan.state === 'failed' && <>Storybook didn’t start, so components render through the relay.</>}
+        {!compact && plan.command && <code className="storybook-cmd">{plan.command}</code>}
+        {!compact && plan.state === 'failed' && plan.detail && <span className="faint storybook-detail">{plan.detail}</span>}
+      </span>
+    </div>
+  );
+}
+
+function renderSources(r: { total: number; viaStorybook: number; fellBack: number }) {
+  const relay = r.total - r.viaStorybook - r.fellBack;
+  const parts = [
+    r.viaStorybook > 0 && `${r.viaStorybook} from Storybook`,
+    r.fellBack > 0 && `${r.fellBack} through the relay because their story didn’t load`,
+    relay > 0 && `${relay} through the relay`,
+  ].filter(Boolean) as string[];
+  if (parts.length < 2) return r.viaStorybook === r.total ? 'All from Storybook.' : 'All through the relay.';
+  return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] + '.';
 }

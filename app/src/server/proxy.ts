@@ -4,6 +4,7 @@
 import { createServer, request, type IncomingMessage, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { PROBE_JS } from './probe.js';
+import { SNAPSHOT_JS } from './snapshot.js';
 
 const PROBE_PATH = '/__designer_probe.js';
 const PROBE_TAG = `<script src="${PROBE_PATH}"></script>`;
@@ -34,7 +35,7 @@ class Proxy {
     this.server = createServer((req, res) => {
       if (req.url === PROBE_PATH) {
         res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
-        res.end(PROBE_JS);
+        res.end(PROBE_JS + '\n' + SNAPSHOT_JS);
         return;
       }
       const headers = { ...req.headers, host: target.host, 'accept-encoding': 'identity' };
