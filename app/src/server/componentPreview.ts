@@ -162,7 +162,10 @@ let last = '';
 const report = (error) => {
   const message = error?.message || String(error);
   send('error', { message });
-  root.replaceChildren(Object.assign(document.createElement('span'), { textContent: message }));
+  // The full message goes to Designer (and from there to Claude); the canvas only shows that something broke.
+  const note = Object.assign(document.createElement('span'), { className: 'designer-error', textContent: 'There\u2019s an error' });
+  note.title = message;
+  root.replaceChildren(note);
 };
 addEventListener('error', (event) => report(event.error || event.message || 'A preview resource could not load.'));
 addEventListener('unhandledrejection', (event) => report(event.reason));
@@ -212,7 +215,7 @@ else void start().catch(report);
 `;
 }
 
-const FRAME_CSS = 'html,body{background:transparent!important;margin:0!important;padding:0!important;overflow:hidden!important}#designer-component,body.designer-template{display:flow-root;width:max-content;max-width:none}';
+const FRAME_CSS = 'html,body{background:transparent!important;margin:0!important;padding:0!important;overflow:hidden!important}#designer-component,body.designer-template{display:flow-root;width:max-content;max-width:none}.designer-error{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#fff;border:1px dashed #c4c4c4;color:#b42318;font:500 12px/1.4 system-ui,sans-serif;white-space:nowrap}.designer-error::before{content:"!";display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#b42318;color:#fff;font-size:10px;font-weight:700}';
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',

@@ -796,3 +796,43 @@ textarea.memory { width: 100%; min-height: 160px; border: 1px solid var(--line-2
 .fig-pair-code { font: 600 20px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 6px; padding: 8px 12px; border-radius: 8px; background: var(--bg-2); color: var(--text); }
 .fig-pair .link-btn { margin: 0; }
 .fig-row { display: flex; gap: 8px; }
+
+/* ---------- Component errors: a short note, the details go to Claude ---------- */
+.comp-error { display: flex; align-items: center; gap: 8px; margin: 6px 8px; padding: 8px 6px 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); font-size: 12px; line-height: 1.4; }
+.comp-error-mark, .setup-check.failed .dot { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #d14343; color: #fff; font-size: 10px; font-weight: 700; }
+.comp-drag-hint { padding-top: 0; }
+.toast-action { flex: none; background: #fff; color: #111; border-color: #fff; font-weight: 600; }
+.toast-action:hover:not(:disabled) { background: #e8e8e8 !important; }
+.catalog-component[draggable='true'] { cursor: grab; }
+.catalog-component[draggable='true']:active { cursor: grabbing; }
+.stage-host .component-drop, .component-drop { outline: 2px dashed var(--primary); outline-offset: -6px; }
+
+/* ---------- Import: Storybook or Claude, and the setup check ---------- */
+.how-choices { display: grid; gap: 8px; margin: 4px 0 6px; }
+.how-choice { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); line-height: 1.45; }
+.how-choice:hover { border-color: var(--text); }
+.how-choice.recommended { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.how-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+.how-body { color: var(--muted); font-size: 12px; }
+.how-badge { padding: 1px 7px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 10.5px; font-weight: 600; }
+.setup-check { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; line-height: 1.45; }
+.setup-check .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.setup-check.running .dot { animation: storybook-pulse 1s ease-in-out infinite; }
+.setup-check.ok .dot { background: #1f9d55; }
+.setup-check.failed .dot { width: 16px; height: 16px; }
+.setup-check.failed .dot::before { content: '!'; }
+
+/* ---------- Getting started tour ---------- */
+.tour { position: fixed; inset: 0; z-index: 90; }
+.tour-catch { position: absolute; inset: 0; }
+.tour-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
+.tour-spot { position: absolute; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); outline: 2px solid #fff; pointer-events: none; transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease; }
+.tour-card { position: absolute; background: var(--bg); color: var(--text); border-radius: 12px; padding: 14px 16px 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28); transition: left 0.2s ease, top 0.2s ease; }
+.tour-card h3 { margin: 2px 0 6px; font-size: 14px; }
+.tour-card p { margin: 0 0 12px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.tour-count { font-size: 11px; }
+.tour-actions { display: flex; align-items: center; gap: 6px; }
+.tour-skip { margin-left: -8px; }
+.tour-dots { display: flex; justify-content: center; gap: 4px; margin-top: 10px; }
+.tour-dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); }
+.tour-dots span.on { background: var(--primary); }

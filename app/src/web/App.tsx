@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import type { Capabilities, ClaudeInstall, ComponentEntry, ProjectInfo, SetupState, VisualReview } from '../shared/protocol';
+import { componentKey, type Capabilities, type ClaudeInstall, type ComponentEntry, type ProjectInfo, type SetupState, type VisualReview } from '../shared/protocol';
 import { api, socket } from './api';
 import { chatReducer, initialChat } from './store';
 import { Chat, Spark, type CanvasContext, type Prefs } from './components/Chat';
@@ -22,10 +22,12 @@ import { download, mainMenu, showMenu } from '../../../editor/src/index.js';
 import { ReviewViewer, SendForReview, VisualChanges } from './components/VisualReview';
 import { useTeamSync } from './sync/team';
 import { VersionsPanel } from './components/Versions';
-import { ImportRepository } from './components/ImportRepository';
+import { ImportRepository, type SetupCheck } from './components/ImportRepository';
 import { BranchesPanel } from './components/BranchesPanel';
 import { ComponentProperties } from './components/ComponentProperties';
 import { Home, markViewed } from './components/Home';
+import { Tour, tourSeen, type TourStep } from './components/Tour';
+import { COMPONENT_DRAG_TYPE, fixPrompt, isComponentDrag, type ComponentProblem } from './canvas/drop';
 
 interface Status {
   claude: ClaudeInstall;
@@ -104,6 +106,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const drift = tokens.report?.summary.drift ?? 0;
   const [modal, setModal] = useState<'save' | 'share' | 'figma' | null>(null);
   const [importing, setImporting] = useState<'projects' | 'folder'>();
+  const [tour, setTour] = useState(false);
   // Designer opens on its home screen: organizations, projects and files. `#canvas` skips it (tests).
   const [home, setHome] = useState(() => window.location.hash !== '#canvas');
   const [openFile, setOpenFile] = useState<{ id: string; name: string }>();
@@ -114,11 +117,11 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   const openingId = useRef(0);
   const [reviews, setReviews] = useState<VisualReview[]>([]);
   const [viewing, setViewing] = useState<VisualReview>();
-  const [toast, setToast] = useState<{ text: string; url?: string; busy?: boolean }>();
+  const [toast, setToast] = useState<{ text: string; url?: string; busy?: boolean; action?: { label: string; run: () => void } }>();
   // Messages that are not progress go away by themselves; errors stay a little longer.
   useEffect(() => {
     if (!toast || toast.busy) return;
-    const t = setTimeout(() => setToast(undefined), toast.text.length > 120 ? 20000 : 8000);
+    const t = setTimeout(() => setToast(undefined), toast.action ? 30000 : toast.text.length > 120 ? 20000 : 8000);
     return () => clearTimeout(t);
   }, [toast]);
   const [running, setRunning] = useState<{ app?: string | null; storybook?: string | null }>({});
@@ -279,6 +282,15 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   }, []);
 
   const agentReady = Boolean(status.claude.found && status.claude.loggedIn);
+  // Getting started shows once, the first time the canvas is in view (not over the home screen or a dialog).
+  // Automated browsers skip it so tests drive the app directly; they open it from the menu.
+  const tourAsked = useRef(false);
+  useEffect(() => {
+    if (tourAsked.current || !workspaceReady || home || importing || modal || navigator.webdriver || tourSeen()) return;
+    tourAsked.current = true;
+    const t = setTimeout(() => setTour(true), 600);
+    return () => clearTimeout(t);
+  }, [workspaceReady, home, importing, modal]);
   const agentStarted = useRef(false);
   useEffect(() => {
     if (!workspaceReady || !agentReady || agentStarted.current) return;
@@ -344,6 +356,60 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     socket.send({ type: 'prompt', text, context: ctx?.text });
   };
   askRef.current = (text) => ask(text);
+
+  // A component that fails to build or render never shows its raw error: the person gets a short note and a button
+  // that hands the full error to Claude.
+  const sendProblems = (problems: ComponentProblem[]) => {
+    if (!agentReady) {
+      setLeft('chat');
+      setToast({ text: 'Sign in to Claude Code first, then send the error again.' });
+      return;
+    }
+    ask(fixPrompt(problems), false);
+  };
+  const showProblems = (problems: ComponentProblem[]) => {
+    if (!problems.length) return;
+    const name = (p: ComponentProblem) => p.component?.name ?? p.name ?? 'a component';
+    setToast({
+      text: problems.length === 1 ? `There’s an error with ${name(problems[0])}.` : `There’s an error with ${problems.length} components.`,
+      action: { label: 'Send to Claude', run: () => { setToast(undefined); sendProblems(problems); } },
+    });
+  };
+  const showProblemsRef = useRef(showProblems);
+  showProblemsRef.current = showProblems;
+  const importingRef = useRef(importing);
+  importingRef.current = importing;
+
+  // Live components that throw while rendering on the canvas: one note for all that broke at about the same time.
+  useEffect(() => {
+    const seen = new Map<string, string>();
+    let pending: ComponentProblem[] = [];
+    let t: ReturnType<typeof setTimeout> | undefined;
+    return editor.store.on((ch) => {
+      if (!ch.has('code') && !ch.has('doc')) return;
+      for (const id of [...seen.keys()]) if (!editor.code.info.has(id)) seen.delete(id);
+      for (const [id, info] of editor.code.info) {
+        const error = info.error;
+        if (!error) {
+          seen.delete(id);
+          continue;
+        }
+        if (seen.get(id) === error) continue;
+        seen.set(id, error);
+        const n = editor.store.get(id);
+        if (!n) continue;
+        // The import dialog reports these itself.
+        if (importingRef.current) continue;
+        pending.push({ name: n.name, component: n.code?.source ? { name: n.name, file: n.code.source.file } : undefined, error });
+      }
+      if (!pending.length) return;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        showProblemsRef.current(pending);
+        pending = [];
+      }, 700);
+    });
+  }, [editor]);
 
   // "Edit as design" (context menu, Alt+Mod+E, or the props panel): the live component becomes editable layers
   // next to it, then Claude tidies them into a proper design that stays linked to the code.
@@ -450,6 +516,64 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     });
   };
 
+  // Drag a component from the Library onto the canvas: it lands where it is dropped.
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  useEffect(() => {
+    const el = editor.root;
+    const over = (e: DragEvent) => {
+      if (!isComponentDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = 'copy';
+      el.classList.add('component-drop');
+    };
+    const leave = () => el.classList.remove('component-drop');
+    const drop = (e: DragEvent) => {
+      el.classList.remove('component-drop');
+      const key = e.dataTransfer?.getData(COMPONENT_DRAG_TYPE);
+      const current = projectRef.current;
+      if (!key || !current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const component = current.components.find((c) => componentKey(c) === key);
+      if (!component) return;
+      const at = editor.toWorld(e.clientX, e.clientY);
+      setToast({ text: `Putting ${component.name} on the canvas…`, busy: true });
+      host.placeComponent(current.path, component, false, at).then(
+        () => setToast(undefined),
+        (err: Error) => showProblemsRef.current([{ component, error: err.message }]),
+      );
+    };
+    el.addEventListener('dragover', over);
+    el.addEventListener('dragleave', leave);
+    // Capture, so the canvas's own drop (images, library components) doesn't see it first.
+    el.addEventListener('drop', drop, true);
+    return () => {
+      el.removeEventListener('dragover', over);
+      el.removeEventListener('dragleave', leave);
+      el.removeEventListener('drop', drop, true);
+    };
+  }, [editor, host]);
+
+  /** Setup check: puts one component on the Components page and waits until it renders (or fails). */
+  const setupCheck = async (components: ComponentEntry[], opts: { storybook: boolean }): Promise<SetupCheck | undefined> => {
+    const target = projectRef.current?.path;
+    const component = components[0];
+    if (!target || !component) return undefined;
+    for (let i = 0; i < 100 && openingRef.current; i++) await new Promise((r) => setTimeout(r, 100));
+    const r = await host.placeComponents(target, [component], { ...opts, group: 'Setup check' });
+    const id = r.ids[0];
+    if (!id) return undefined;
+    let res = await host.checkRenders([id], 45000);
+    let storybook = r.viaStorybook > 0;
+    if (res.failed.length && host.useRelay(id)) {
+      storybook = false;
+      res = await host.checkRenders([id], 45000);
+    }
+    const failed = res.failed[0];
+    return failed ? { state: 'failed', name: component.name, id, error: failed.error } : { state: 'ok', name: component.name, id, storybook };
+  };
+
   const codePanel = (
     <CodePanel editor={editor} stories={project?.stories ?? []} components={project?.components ?? []} onReview={openSync} onAsk={(p) => (p.endsWith(': ') ? (setLeft('chat'), setChatView('chat'), window.dispatchEvent(new CustomEvent('designer:focus-chat'))) : ask(p))} onShowStory={(id, next) => void placeStory(id, next)} />
   );
@@ -497,7 +621,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
   ].filter(Boolean);
   const openMainMenu = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    showMenu(mainMenu(editor, { file: fileItems.slice(2), backToFiles: () => setHome(true) }), r.left, r.bottom + 4, { className: 'dz-menu-dark' });
+    showMenu(mainMenu(editor, { file: fileItems.slice(2), help: [{ label: 'Getting started tour', action: () => { setHome(false); setTour(true); } }], backToFiles: () => setHome(true) }), r.left, r.bottom + 4, { className: 'dz-menu-dark' });
   };
   const openFileMenu = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -515,6 +639,19 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
     </button>
   );
   const fileName = openFile?.name ?? project?.name ?? 'Untitled';
+  const show = (tab: LeftTab) => () => { setMinimized(false); setLeft(tab); };
+  const tourSteps: TourStep[] = [
+    { title: 'Welcome to Designer', body: 'Design on a canvas with the real components from your repository, with the Claude Code on your computer to help. Here is a one-minute look around. You can skip it at any step.' },
+    { target: '.file-head', title: 'Your file', body: 'Click the file name to open projects, import a repository or from Figma, get the team’s latest changes, and save versions.', before: show('file') },
+    { target: '.navbar', title: 'Panels', body: 'Switch between Layers, Library, Claude and Comments here. Branches and History appear once a repository is open.' },
+    { target: '.side.left', title: 'Library', body: 'Your repository’s real components live here. Click one to show it on the canvas, or drag it to where you want it.', before: show('assets') },
+    { target: '.side.left', title: 'Claude', body: 'Chat with the Claude Code on your computer. It can draw on the canvas, fix components that don’t render, and change code, with your own sign-in, skills and MCP servers.', before: show('chat') },
+    { target: '.stage-host', title: 'Canvas', body: 'Live components render here from code, next to your own frames and drawings. Right-click a live component and choose Edit as design to turn it into editable layers.', before: show('file') },
+    { target: '.dz-toolbar', title: 'The dock', body: 'Select, frame, shape, pen, text and code tools. The Code switch opens Code view, to inspect any layer as code.' },
+    { target: '.side.right', title: 'Style panel', body: 'Edit the selection’s layout, fill, type and effects. For a live component, its props are here too, and changes go back to the code.' },
+    { target: '.share-btn', title: 'Share', body: 'Send your design changes for review as a branch and pull request. When a teammate changes the code, Get latest brings it onto your canvas.' },
+    { title: 'You’re all set', body: 'Import a repository from the file menu to bring in your components. You can replay this tour from the main menu, under Help and account.' },
+  ];
   /** Opens a design file from the home screen: `path` is its repo, or null for a draft. */
   const openFromHome = async (path: string | null, file: string) => {
     await host.flush().catch(() => undefined);
@@ -588,6 +725,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
                     setToast({ text: r.placed ? `Put ${r.placed} components on the Components page.` : 'Every component is already on the Components page.' });
                   }}
                   onAgentSetup={() => { setChatView('chat'); setLeft('chat'); }}
+                  onAskFix={(p) => sendProblems([{ component: p.component, error: p.error }])}
                 />
               </details>
             </div>
@@ -667,7 +805,11 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           <div className={`pane ${side === 'design' ? '' : 'hidden'}`}>
             <Adopt el={host.propsEl} className="props-slot" />
             <div className="props-extra">
-              <ComponentProperties editor={editor} pending={sync.pending().length} onVariant={(id) => void host.addVariant(id)} onEditAsDesign={(id) => host.onEditAsDesign?.(id)} onSend={() => { setLeft('branches'); openSync(); }} />
+              <ComponentProperties editor={editor} pending={sync.pending().length} onVariant={(id) => void host.addVariant(id)} onEditAsDesign={(id) => host.onEditAsDesign?.(id)} onAskFix={(id, error) => {
+                const n = editor.store.get(id);
+                const file = n?.code?.source?.file ?? n?.code?.relaySource?.file ?? n?.code?.file;
+                sendProblems([{ name: n?.name, component: file && n ? { name: n.name, file } : undefined, error }]);
+              }} onSend={() => { setLeft('branches'); openSync(); }} />
               <RenderedStyles editor={editor} />
               {project && <LayerTokens editor={editor} onOpenTokens={openTokens} />}
             </div>
@@ -748,7 +890,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
             for (let i = 0; i < 100 && openingRef.current; i++) await new Promise((r) => setTimeout(r, 100));
             const r = await host.placeComponents(target, components, opts);
             setLeft('file');
-            if (!r.placed) {
+            if (!r.ids.length) {
               setToast({ text: 'These components are already on the Components page.' });
               return;
             }
@@ -756,13 +898,15 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
           }}
           check={(ids) => host.checkRenders(ids)}
           toRelay={(id) => host.useRelay(id)}
-          onAskFix={(failed) => ask([
-            `${failed.length} component${failed.length === 1 ? '' : 's'} on the Components page did not render on the canvas:`,
-            ...failed.map((f) => `- ${f.name}: ${f.error}`),
-            'Find out why each one fails to mount (missing providers, global CSS, required props, aliases) and fix the relay in .designer/components.json so they render. Do not change the components themselves.',
-          ].join('\n'), false)}
+          onAskFix={(failed) => sendProblems(failed.map((f) => {
+            const source = editor.store.get(f.id)?.code;
+            const file = source?.source?.file ?? source?.relaySource?.file ?? source?.file;
+            return { name: f.name, component: file ? { name: f.name, file } : undefined, error: f.error };
+          }))}
+          onSetupCheck={setupCheck}
         />
       )}
+      {tour && <Tour steps={tourSteps} onClose={() => setTour(false)} />}
       {modal === 'save' && (
         <TextModal
           title="Add to version history"
@@ -782,6 +926,7 @@ function Workspace({ status, start, onRecheck }: { status: Status; start?: Start
         <div className={`toast ${toast.busy ? 'busy' : ''}`} role="status">
           {toast.busy && <span className="toast-spin" />}
           <span className="toast-text">{toast.text}</span>
+          {toast.action && <button className="btn small toast-action" onClick={toast.action.run}>{toast.action.label}</button>}
           {toast.url && (
             <>
               {' '}

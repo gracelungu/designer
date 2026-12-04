@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { COMPONENT_DRAG_TYPE } from '../canvas/drop';
 import { componentKey, type ComponentCatalogStatus, type ComponentEntry, type ComponentScanStep, type ProjectInfo } from '../../shared/protocol';
 
-export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan, onAddProject, onAgentSetup, opening }: {
+export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan, onAddProject, onAgentSetup, onAskFix, opening }: {
   project: ProjectInfo | null;
+  /** Sends what went wrong to Claude, so the panel never has to show a raw build error. */
+  onAskFix: (problem: { component?: ComponentEntry; action: string; error: string }) => void;
   onPlace: (component: ComponentEntry) => Promise<void>;
   onPlaceAll: () => Promise<void>;
   onDesign: (component: ComponentEntry) => Promise<void>;
@@ -13,16 +16,18 @@ export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan
 }) {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ component?: ComponentEntry; action: string; error: string }>();
+  const [sent, setSent] = useState(false);
   const [details, setDetails] = useState<string>();
 
-  async function act(action: string, fn: () => Promise<void>) {
+  async function act(action: string, fn: () => Promise<void>, component?: ComponentEntry) {
     setBusy(action);
-    setError('');
+    setError(undefined);
+    setSent(false);
     try {
       await fn();
     } catch (e) {
-      setError((e as Error).message);
+      setError({ component, action, error: (e as Error).message });
     } finally {
       setBusy('');
     }
@@ -55,12 +60,20 @@ export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan
       </div>
       {project.components.length > 0 && (
         <div className="component-controls">
-          <button className="btn small primary grow" disabled={unavailable || scanning} onClick={() => void act('all', onPlaceAll)}>Show all on canvas</button>
+          <button className="btn small primary grow" disabled={unavailable || scanning} onClick={() => void act('all', onPlaceAll)} title="Put every component on a Components page">Show all on canvas</button>
         </div>
       )}
       {project.catalog && <ProjectScan status={project.catalog} count={project.components.length} onAgentSetup={onAgentSetup} />}
       {busy && busy !== 'scan' && <div className="hint" role="status">Preparing component preview…</div>}
-      {error && <div className="error-box" role="alert">{error}</div>}
+      {project.components.length > 0 && !busy && !error && <div className="hint comp-drag-hint">Click a component to show it on the canvas, or drag it where you want it.</div>}
+      {error && (
+        <div className="comp-error" role="alert">
+          <span className="comp-error-mark" aria-hidden="true">!</span>
+          <span className="grow">{error.component ? <>There’s an error with <strong>{error.component.name}</strong>.</> : 'There’s an error.'}</span>
+          {sent ? <span className="faint">Sent to Claude</span> : <button className="btn small primary" onClick={() => { onAskFix(error); setSent(true); }}>Send to Claude</button>}
+          <button className="toast-close" aria-label="Dismiss" onClick={() => setError(undefined)}>×</button>
+        </div>
+      )}
       {!!project.componentNotes?.length && <details className="hint"><summary>Catalog notes</summary>{project.componentNotes.map((note) => <p key={note}>{note}</p>)}</details>}
       {!groups.length && <div className="hint">{query ? 'No matching components.' : scanning ? 'Discovered components will appear here.' : 'No reusable components found.'}</div>}
       {groups.map(([group, components]) => (
@@ -72,7 +85,18 @@ export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan
             return (
               <div key={key} className="comp-entry">
                 <div className="catalog-row">
-                  <button className="catalog-component" disabled={unavailable} onClick={() => void act(key, () => onPlace(component))}>
+                  <button
+                    className="catalog-component"
+                    disabled={unavailable}
+                    draggable={!unavailable}
+                    title="Click to show it on the canvas, or drag it to where you want it"
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(COMPONENT_DRAG_TYPE, key);
+                      e.dataTransfer.setData('text/plain', component.name);
+                      e.dataTransfer.effectAllowed = 'copy';
+                    }}
+                    onClick={() => void act(key, () => onPlace(component), component)}
+                  >
                     <span className="catalog-diamond" aria-hidden="true">◇</span>
                     <span>{component.name}</span>
                   </button>
@@ -82,7 +106,7 @@ export function ComponentsPanel({ project, onPlace, onPlaceAll, onDesign, onScan
                   <div className="mono">{component.file}</div>
                   {component.exportName && <div>Export <code>{component.exportName}</code></div>}
                   {component.props.length > 0 && <div>Props <code>{component.props.map((p) => p.name + (p.optional ? '?' : '')).join(', ')}</code></div>}
-                  <button className="btn small" disabled={unavailable} onClick={() => void act('design', () => onDesign(component))}>Add empty linked frame</button>
+                  <button className="btn small" disabled={unavailable} onClick={() => void act('design', () => onDesign(component), component)}>Add empty linked frame</button>
                 </div>}
               </div>
             );
