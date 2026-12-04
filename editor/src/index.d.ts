@@ -86,6 +86,7 @@ export declare class Editor {
   zoomAt(zoom: number): void;
   zoomToBox(b: { x: number; y: number; w: number; h: number }, opts?: { max?: number; pad?: number }): void;
   rect(): DOMRect;
+  toWorld(clientX: number, clientY: number): { x: number; y: number };
   viewRect(): { x: number; y: number; w: number; h: number };
   pickImages(): void;
   insertImages(files: File[], at?: { x: number; y: number }): Promise<string[] | undefined>;

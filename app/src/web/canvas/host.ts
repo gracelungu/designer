@@ -22,9 +22,13 @@ export interface CanvasHost {
   flush(): Promise<void>;
   canSync(): boolean;
   apply(op: CanvasOp): Promise<unknown>;
-  placeComponent(project: string, component: ComponentEntry, nextToSelection?: boolean): Promise<string>;
-  /** Lays the repo's components out on a "Components" page, grouped like the source, each one live. */
-  placeComponents(project: string, components: ComponentEntry[], opts?: { storybook?: boolean }): Promise<{ page: string; placed: number; ids: string[]; viaStorybook: number }>;
+  /** Puts one live component on the canvas: next to the selection, at a point (a drop), or in a free spot. */
+  placeComponent(project: string, component: ComponentEntry, nextToSelection?: boolean, at?: { x: number; y: number }): Promise<string>;
+  /**
+   * Lays the repo's components out on a "Components" page, grouped like the source, each one live. `ids` covers
+   * the chosen components already on the page too, so a render check sees all of them; `placed` counts new ones.
+   */
+  placeComponents(project: string, components: ComponentEntry[], opts?: { storybook?: boolean; group?: string }): Promise<{ page: string; placed: number; ids: string[]; viaStorybook: number }>;
   /** Set by the app: what the Alt Mod E shortcut and the "Edit as design" menu item do. */
   onEditAsDesign?: (id: string) => void;
   /** Turns what a live component rendered into editable layers next to it, linked to its code. Returns the new frame. */
@@ -166,13 +170,19 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
             const node = store.get(id);
             if (!node?.code?.source || componentKey(node.code.source) !== componentKey(source)) continue;
             const frame = editor.code.frames.get(id);
+            const info = editor.code.info.get(id);
+            if (info?.error) info.error = null;
             if (node.code.src === src && !rebuild) continue;
             if (node.code.src === src && frame) frame.iframe.src = src;
             node.code.src = src;
           }
           store.emit('doc');
-        } catch {
-          // A deleted or unbuildable source stays on the canvas as a linked placeholder.
+        } catch (e) {
+          // A deleted or unbuildable source stays on the canvas as a linked placeholder, marked as failed so the
+          // render check and the error note see it straight away.
+          if (generation !== loadId) return;
+          for (const id of ids) editor.code.info.set(id, { ...editor.code.info.get(id), error: (e as Error).message });
+          store.emit('code');
         }
       }
     })();
@@ -283,22 +293,25 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
           return { selected: op.ids };
       }
     },
-    async placeComponent(project, component, nextToSelection = false) {
+    async placeComponent(project, component, nextToSelection = false, at) {
       if (loading || canvasProject !== project) throw new Error('Wait for the project canvas to open.');
       const generation = loadId;
       const source = { file: component.file, exportName: component.exportName };
       const { src } = await sourceUrl(project, source, true);
       if (generation !== loadId) throw new Error('The active canvas changed.');
       const id = store.transact(() => {
-        const existing = !nextToSelection && store.allIds().map((id) => store.get(id)!).find((node) =>
+        // A click shows the one already on the canvas; a drop always adds another where it landed.
+        const existing = !nextToSelection && !at && store.allIds().map((id) => store.get(id)!).find((node) =>
           node.code?.source && componentKey(node.code.source) === componentKey(source));
         if (existing && existing.code) {
+          // A fresh render reports fresh errors.
+          editor.code.info.delete(existing.id);
           const frame = editor.code.frames.get(existing.id);
           if (existing.code.src === src && frame) frame.iframe.src = src;
           existing.code.src = src;
           return existing.id;
         }
-        const spot = freeSpot(store, nextToSelection || store.selection.length > 0);
+        const spot = at ? { x: Math.round(at.x), y: Math.round(at.y) } : freeSpot(store, nextToSelection || store.selection.length > 0);
         const node = store.create('code', { x: spot.x, y: spot.y, name: component.name });
         node.code = { kind: 'component', src, title: component.name, hug: true, args: {}, source, file: source.file };
         return node.id;
@@ -312,11 +325,22 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
       const existing = (structure.pages(store) as { id: string; name: string }[]).find((p) => p.name === PAGE);
       const page = existing ? existing.id : structure.addPage(store, PAGE) as string;
       if (existing) structure.switchPage(store, page);
-      const onPage = new Set(store.doc.root.map((id: string) => store.get(id)?.code?.source).filter((s): s is ComponentSource => !!s).map((source) => componentKey(source)));
+      // Live layers from Storybook keep their relay source aside, so both count as "already here".
+      const onPage = new Map<string, string>();
+      for (const id of store.doc.root as string[]) {
+        const code = store.get(id)?.code;
+        const source = code?.source ?? code?.relaySource;
+        if (source && !onPage.has(componentKey(source))) onPage.set(componentKey(source), id);
+      }
+      const already: string[] = [];
       const groups = new Map<string, ComponentEntry[]>();
       for (const c of components) {
-        if (onPage.has(componentKey(c))) continue;
-        const g = c.group || 'Components';
+        const here = onPage.get(componentKey(c));
+        if (here) {
+          already.push(here);
+          continue;
+        }
+        const g = opts.group || c.group || 'Components';
         if (!groups.has(g)) groups.set(g, []);
         groups.get(g)!.push(c);
       }
@@ -382,7 +406,8 @@ export function canvasHost(onAskAI: (anchor?: unknown, text?: string) => void): 
         });
         editor.zoomToFit();
       }, 2500);
-      return { page, placed: ids.length, ids, viaStorybook };
+      const viaStorybookBefore = already.filter((id) => store.get(id)?.code?.storyId).length;
+      return { page, placed: ids.length, ids: [...already, ...ids], viaStorybook: viaStorybook + viaStorybookBefore };
     },
     async editAsDesign(id) {
       const n = store.get(id);

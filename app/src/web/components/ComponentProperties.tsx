@@ -5,8 +5,10 @@ import { PropRow, useCanvasTick } from './CodePanel';
  * The props of a selected live component, in the Style panel, so editing
  * them doesn't need the Code view. Prop edits re-render the real component; changes go to code from Branches.
  */
-export function ComponentProperties({ editor, onVariant, onEditAsDesign, onSend, pending }: {
+export function ComponentProperties({ editor, onVariant, onEditAsDesign, onSend, onAskFix, pending }: {
   editor: Editor;
+  /** Hands the full error of a component that broke to Claude. */
+  onAskFix: (id: string, error: string) => void;
   onVariant: (id: string) => void;
   /** Turns the live component into editable design layers. */
   onEditAsDesign: (id: string) => void;
@@ -32,7 +34,13 @@ export function ComponentProperties({ editor, onVariant, onEditAsDesign, onSend,
         {changed.length > 0 && <button className="btn small ghost" onClick={() => store.transact(() => void (code.args = {}))}>Reset</button>}
       </div>
       {code.file && <div className="faint mono cprop-file">{code.file}</div>}
-      {info.error && <div className="error-box">{info.error}</div>}
+      {info.error && (
+        <div className="comp-error" role="alert">
+          <span className="comp-error-mark" aria-hidden="true">!</span>
+          <span className="grow">There’s an error.</span>
+          <button className="btn small primary" onClick={() => onAskFix(n.id, info.error!)}>Send to Claude</button>
+        </div>
+      )}
       {!code.src && !info.error && <div className="hint">Building the live preview…</div>}
       {code.src && !info.argTypes && !info.error && <div className="hint">Reading props from the component…</div>}
       {info.argTypes && !props.length && <div className="hint">This component has no editable props.</div>}

@@ -70,6 +70,34 @@ describe('first open', () => {
     await shot('04-demo-open');
   });
 
+  it('walks through the app from Help, and can be skipped', async () => {
+    await page.locator('.nav-logo').first().click();
+    await page.locator('.dz-menu-item', { hasText: 'Help and account' }).hover();
+    await page.locator('.dz-menu-item', { hasText: 'Getting started tour' }).click();
+    const tour = page.getByRole('dialog', { name: 'Getting started' });
+    await tour.getByRole('heading', { name: 'Welcome to Designer' }).waitFor();
+    await shot('tour-1-welcome');
+    await tour.getByRole('button', { name: 'Show me around' }).click();
+    await tour.getByRole('heading', { name: 'Your file' }).waitFor();
+    await tour.getByRole('button', { name: 'Next' }).click();
+    await tour.getByRole('button', { name: 'Next' }).click();
+    await tour.getByRole('heading', { name: 'Library' }).waitFor();
+    await page.waitForTimeout(800);
+    await shot('tour-4-library');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await tour.getByRole('heading', { name: 'Canvas' }).waitFor();
+    await page.keyboard.press('ArrowRight');
+    await tour.getByRole('heading', { name: 'The dock' }).waitFor();
+    await page.waitForTimeout(800);
+    await shot('tour-7-dock');
+    await tour.getByRole('button', { name: 'Back' }).click();
+    await tour.getByRole('heading', { name: 'Canvas' }).waitFor();
+    await tour.getByRole('button', { name: 'Skip tour' }).click();
+    await tour.waitFor({ state: 'detached' });
+    expect(await page.evaluate(() => localStorage.getItem('designer.tour'))).toBe('done');
+  });
+
   it('does not show a welcome screen on the next launch either', async () => {
     const second = await openPage(srv.url);
     await second.locator('.navbar').waitFor();
@@ -373,6 +401,7 @@ describe('isolated source previews', () => {
     symlinkSync(join(APP, 'node_modules'), join(project, 'node_modules'), 'junction');
     writeFileSync(join(project, 'package.json'), JSON.stringify({ dependencies: { react: '*', 'react-dom': '*' } }));
     writeFileSync(join(project, 'src', 'components', 'Tag.tsx'), "export function Tag({ label = 'New' }: { label?: string }) { return <span style={{ padding: 4, background: 'rgb(8, 92, 81)', color: 'white' }}>{label}</span>; }");
+    writeFileSync(join(project, 'src', 'components', 'Broken.tsx'), "export function Broken({ title = 'x' }: { title?: string }) { if (title) throw new Error('Broken needs a ThemeProvider around it. ' + title.repeat(400)); return <b>{title}</b>; }");
     writeFileSync(join(project, 'widgets', 'metrics.el'), 'Weekly visitors');
     const server = await startServer({ workspace: join(dir, 'Designer'), staticDir: STATIC, pickFolder: async () => ({ path: project, available: true }) });
     let p: Page | undefined;
@@ -381,13 +410,25 @@ describe('isolated source previews', () => {
       await p.locator('.navbar').waitFor();
       await fileMenu(p, 'Import repository…');
       const dialog = p.getByRole('dialog', { name: 'Import repository' });
-      // No Storybook here, so the relay renders everything.
+      // No Storybook here, so there is nothing to choose: the relay renders everything.
       await dialog.getByText('No Storybook in this repo', { exact: false }).waitFor();
-      await dialog.getByRole('button', { name: /^Put 2 on the canvas$/ }).click({ timeout: 30000 });
-      await dialog.getByText('2 of 2', { exact: true }).waitFor({ timeout: 60000 });
-      expect(await dialog.getByRole('list', { name: 'Components that did not render' }).count()).toBe(0);
+      expect(await dialog.getByRole('button', { name: /Let Claude handle everything/ }).count()).toBe(0);
+      // Setup check: one simple component goes on the board in the background, and stays there.
+      await dialog.getByRole('status', { name: 'Setup check' }).getByText('Setup works', { exact: false }).waitFor({ timeout: 30000 });
+      await dialog.getByRole('status', { name: 'Setup check' }).getByText('Tag', { exact: true }).waitFor();
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'setup-check.png') });
+      await expect.poll(() => p!.locator('.dz-live-node iframe[title="Tag"]').count()).toBe(1);
+      await dialog.getByRole('button', { name: /^Put 3 on the canvas$/ }).click({ timeout: 30000 });
+      await dialog.getByText('2 of 3', { exact: true }).waitFor({ timeout: 60000 });
+      // The one that throws shows a short note, never its long error; the full error goes to Claude.
+      const failures = dialog.getByRole('list', { name: 'Components that did not render' });
+      await failures.getByText('There’s an error', { exact: true }).waitFor();
+      expect(await failures.getByText('ThemeProvider', { exact: false }).count()).toBe(0);
+      expect(await p.locator('.dz-live-node iframe[title="Tag"]').count()).toBe(1);
       if (SHOTS) await p.screenshot({ path: join(SHOTS, 'render-check.png') });
-      await dialog.getByRole('button', { name: 'Done' }).click();
+      await dialog.getByRole('button', { name: 'Send to Claude' }).click();
+      await p.locator('.chat').getByText('Broken needs a ThemeProvider', { exact: false }).first().waitFor();
+      await p.locator('.navbar').getByRole('button', { name: 'Layers', exact: true }).click();
 
       // Right-click a live component: Edit as design makes editable layers from what it rendered.
       await p.frameLocator('iframe[title="Metrics"]').getByText('Weekly visitors').waitFor();
@@ -405,11 +446,58 @@ describe('isolated source previews', () => {
         return { linked: frame.codeLink?.file, texts };
       }), { timeout: 15000 }).toEqual({ linked: 'widgets/metrics.el', texts: ['Weekly visitors'] });
       if (SHOTS) await p.screenshot({ path: join(SHOTS, 'edit-as-design.png') });
+
+      // Drag a component from the Library onto the canvas: another one lands where it was dropped.
+      await leftTab(p, 'Library');
+      const stage = await p.locator('.stage-host').boundingBox();
+      await p.getByRole('button', { name: 'Tag', exact: true }).dragTo(p.locator('.stage-host'), { targetPosition: { x: stage!.width / 2, y: stage!.height - 160 } });
+      await expect.poll(() => p!.locator('.dz-live-node iframe[title="Tag"]').count(), { timeout: 15000 }).toBe(2);
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'dropped.png') });
+
+      // Clicking one that breaks: a short note with a button that sends the error to Claude.
+      await p.getByRole('button', { name: 'Broken', exact: true }).click();
+      const note = p.locator('.toast', { hasText: 'There’s an error with Broken.' });
+      await note.waitFor({ timeout: 15000 });
+      expect(await note.textContent()).not.toContain('ThemeProvider');
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'component-error.png') });
+      await note.getByRole('button', { name: 'Send to Claude' }).click();
+      await note.waitFor({ state: 'detached' });
     } finally {
       if (oldCatalog === undefined) delete process.env.FAKE_CLAUDE_CATALOG;
       else process.env.FAKE_CLAUDE_CATALOG = oldCatalog;
       await p?.context().close();
       server.close();
+    }
+  });
+
+  it('recommends Storybook when the repo has stories, and lets Claude handle everything instead', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'designer-how-')));
+    const project = join(dir, 'project');
+    mkdirSync(join(project, 'src'), { recursive: true });
+    symlinkSync(join(APP, 'node_modules'), join(project, 'node_modules'), 'junction');
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ dependencies: { react: '*', 'react-dom': '*' }, scripts: { storybook: 'storybook dev -p 6006' } }));
+    writeFileSync(join(project, 'src', 'Button.tsx'), "export function Button({ label = 'Save' }: { label?: string }) { return <button>{label}</button>; }");
+    writeFileSync(join(project, 'src', 'Button.stories.tsx'), "import { Button } from './Button'; export default { title: 'Forms/Button', component: Button }; export const Primary = { args: { label: 'Save' } };");
+    const server = await startServer({ workspace: join(dir, 'Designer'), staticDir: STATIC, pickFolder: async () => ({ path: project, available: true }) });
+    let p: Page | undefined;
+    try {
+      p = await openPage(server.url);
+      await p.locator('.navbar').waitFor();
+      await fileMenu(p, 'Import repository…');
+      const dialog = p.getByRole('dialog', { name: 'Import repository' });
+      const choices = dialog.getByRole('group', { name: 'How components render' });
+      await choices.getByRole('button', { name: /Use Storybook\s*Recommended/ }).waitFor();
+      await dialog.getByRole('list', { name: 'Import steps' }).getByText('Storybook or Claude').waitFor();
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'storybook-or-claude.png') });
+      await choices.getByRole('button', { name: /Let Claude handle everything/ }).click();
+      await dialog.getByText('Claude is handling everything', { exact: false }).waitFor();
+      // Storybook is never started on this path.
+      expect((await (await fetch(`${server.url}/api/run`, { headers: { 'x-designer-token': server.token } })).json())).toEqual({ app: null, storybook: null });
+      await dialog.getByRole('status', { name: 'Setup check' }).getByText('Setup works', { exact: false }).waitFor({ timeout: 30000 });
+    } finally {
+      await p?.context().close();
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
